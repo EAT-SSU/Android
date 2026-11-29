@@ -272,6 +272,7 @@ internal fun FavoriteScreen(
                     )
                 } else {
                     MapStyleTabs(
+                        favoritesDesign = true,
                         labels = listOf(
                             stringResource(R.string.favorite_menu_tab),
                             stringResource(R.string.favorite_partnership_tab),
@@ -335,6 +336,7 @@ internal fun FavoriteScreen(
                         } else null,
                         onActionClick = onUndoSnackbar,
                         actionStyle = EatssuTheme.typography.button2.copy(
+                            fontFamily = pretendardSemiBold,
                             fontSize = if (event.removedMenu != null) 12.sp else 14.sp,
                             lineHeight = if (event.removedMenu != null) 18.sp else 20.sp,
                         ),
