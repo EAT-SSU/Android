@@ -391,6 +391,12 @@ private fun FavoriteEditContent(
                                 isSelected = isSelected,
                                 onToggle = { onToggleSelect(item.partnershipId) },
                             )
+                            if (partnerships.last().partnershipId != item.partnershipId) {
+                                HorizontalDivider(
+                                    modifier = Modifier.padding(horizontal = 24.dp),
+                                    color = Gray200,
+                                )
+                            }
                         }
                     }
 
@@ -399,9 +405,9 @@ private fun FavoriteEditContent(
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 20.dp, vertical = 16.dp)
-                            .height(56.dp)
-                            .clip(RoundedCornerShape(12.dp))
+                            .padding(horizontal = 24.dp, vertical = 16.dp)
+                            .height(52.dp)
+                            .clip(RoundedCornerShape(8.dp))
                             .background(if (isEnabled) Error else Gray200)
                             .clickable(enabled = isEnabled, onClick = onDelete),
                         contentAlignment = Alignment.Center,
@@ -412,7 +418,7 @@ private fun FavoriteEditContent(
                             } else {
                                 stringResource(R.string.favorite_delete)
                             },
-                            style = EatssuTheme.typography.button1,
+                            style = EatssuTheme.typography.button1.copy(fontFamily = pretendardSemiBold),
                             color = if (isEnabled) White else Gray400,
                         )
                     }
@@ -441,7 +447,7 @@ private fun FavoriteSelectAllRow(
         Spacer(modifier = Modifier.width(12.dp))
         Text(
             text = stringResource(R.string.favorite_select_all),
-            style = EatssuTheme.typography.h2,
+            style = EatssuTheme.typography.subtitle2.copy(lineHeight = 24.sp),
             color = Color.Black,
         )
     }
@@ -457,7 +463,7 @@ private fun FavoriteEditRow(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onToggle)
-            .padding(horizontal = 24.dp, vertical = 18.dp),
+            .padding(horizontal = 24.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         CircularCheckbox(
@@ -465,13 +471,13 @@ private fun FavoriteEditRow(
             onCheckedChange = onToggle,
         )
 
-        Spacer(modifier = Modifier.width(16.dp))
+        Spacer(modifier = Modifier.width(12.dp))
 
         Column(modifier = Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     text = item.storeName,
-                    style = EatssuTheme.typography.h2,
+                    style = EatssuTheme.typography.subtitle1,
                     color = Color.Black,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -479,7 +485,7 @@ private fun FavoriteEditRow(
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
                     text = item.storeType.value,
-                    style = EatssuTheme.typography.body3,
+                    style = EatssuTheme.typography.caption2.copy(fontFamily = pretendardMedium),
                     color = Gray600,
                 )
             }
