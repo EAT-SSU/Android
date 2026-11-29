@@ -245,7 +245,7 @@ fun MapRestaurantBottomSheet(
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .padding(horizontal = 24.dp)
-                        .padding(bottom = 96.dp)
+                        .padding(bottom = 124.dp)
                         .fillMaxWidth(),
                     actionLabel = if (feedback.undoPartnershipId != null) stringResource(R.string.favorite_undo) else null,
                     onActionClick = onUndoFavorite,

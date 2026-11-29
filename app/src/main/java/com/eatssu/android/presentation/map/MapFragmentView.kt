@@ -121,7 +121,6 @@ fun MapRoute(
     onFavoriteClick: () -> Unit = {},
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    val favoriteFeedback by viewModel.favoriteFeedback.collectAsStateWithLifecycle()
 
     // UiState에서 Success 상태인 실제 MapState 데이터만 추출
     val mapState: MapState = when (val s = uiState) {
@@ -424,6 +423,7 @@ internal fun MapScreen(
 ) {
     val analyticsTracker = LocalAnalyticsTracker.current
     var showFestivalHelp by rememberSaveable { mutableStateOf(false) }
+    val favoriteFeedback by viewModel.favoriteFeedback.collectAsStateWithLifecycle()
     val markerItems = mapState.visiblePartnerships.toMarkerItems()
     val clusterItems = remember(markerItems) {
         markerItems.associateBy { marker ->

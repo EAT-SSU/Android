@@ -258,23 +258,23 @@ class MapViewModel @Inject constructor(
         if (!pendingFavoriteIds.add(id)) return
         viewModelScope.launch {
             try {
-            val current = _uiState.value as? UiState.Success ?: return@launch
-            val wasLiked = current.data.partnershipLikeStatus(id) ?: return@launch
+                val current = _uiState.value as? UiState.Success ?: return@launch
+                val wasLiked = current.data.partnershipLikeStatus(id) ?: return@launch
 
-            // 찜 상태는 즉시 화면에 반영하고, 서버 요청이 실패한 경우에만 원래 상태로 되돌린다.
-            _uiState.value = UiState.Success(current.data.togglePartnershipLike(id))
-
-            val result = partnershipRepository.likePartnership(id, wasLiked)
-            if (result is ApiResult.Success) {
-                _favoriteFeedback.value = PartnershipFavoriteFeedback.success(id, wasLiked)
-                return@launch
-            }
-
-            val latest = _uiState.value as? UiState.Success ?: return@launch
-            if (latest.data.partnershipLikeStatus(id) == !wasLiked) {
-                _uiState.value = UiState.Success(latest.data.togglePartnershipLike(id))
-            }
-            _favoriteFeedback.value = PartnershipFavoriteFeedback.failure()
+                // Keep marker identity stable; update only the selected favorite state.
+                _uiState.value = UiState.Success(current.data.togglePartnershipLike(id))
+                val result = partnershipRepository.likePartnership(id, wasLiked)
+                val latest = _uiState.value as? UiState.Success ?: return@launch
+                if (result !is ApiResult.Success && latest.data.partnershipLikeStatus(id) == !wasLiked) {
+                    _uiState.value = UiState.Success(latest.data.togglePartnershipLike(id))
+                }
+                // A delayed response must not show another store's undo action in a new sheet.
+                val selectedId = latest.data.restaurantPartnershipInfo?.id
+                if (selectedId == null || selectedId == id) {
+                    _favoriteFeedback.value = if (result is ApiResult.Success) {
+                        PartnershipFavoriteFeedback.success(id, wasLiked)
+                    } else PartnershipFavoriteFeedback.failure()
+                }
             } finally {
                 pendingFavoriteIds.remove(id)
             }

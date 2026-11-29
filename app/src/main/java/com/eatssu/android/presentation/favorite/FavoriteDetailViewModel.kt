@@ -60,21 +60,21 @@ class FavoriteDetailViewModel @Inject constructor(
         isChangingFavorite = true
         viewModelScope.launch {
             try {
-            val result = partnershipRepository.likePartnership(current.id, current.likedByUser)
-            if (result is ApiResult.Success) {
+                val result = partnershipRepository.likePartnership(current.id, current.likedByUser)
                 if ((_uiState.value as? UiState.Success)?.data?.id != current.id) return@launch
-                _uiState.value = UiState.Success(
-                    current.copy(
-                        likedByUser = !current.likedByUser,
-                        partnershipLikeCount = (
+                if (result is ApiResult.Success) {
+                    _uiState.value = UiState.Success(
+                        current.copy(
+                            likedByUser = !current.likedByUser,
+                            partnershipLikeCount = (
                                 current.partnershipLikeCount + if (current.likedByUser) -1 else 1
                                 ).coerceAtLeast(0),
-                    ),
-                )
-                _favoriteFeedback.value = PartnershipFavoriteFeedback.success(current.id, current.likedByUser)
-            } else {
-                _favoriteFeedback.value = PartnershipFavoriteFeedback.failure()
-            }
+                        ),
+                    )
+                    _favoriteFeedback.value = PartnershipFavoriteFeedback.success(current.id, current.likedByUser)
+                } else {
+                    _favoriteFeedback.value = PartnershipFavoriteFeedback.failure()
+                }
             } finally {
                 isChangingFavorite = false
             }
