@@ -8,6 +8,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -36,6 +37,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -65,10 +67,11 @@ import com.eatssu.design_system.theme.Error
 import com.eatssu.design_system.theme.Gray100
 import com.eatssu.design_system.theme.Gray200
 import com.eatssu.design_system.theme.Gray400
-import com.eatssu.design_system.theme.Gray500
 import com.eatssu.design_system.theme.Gray600
 import com.eatssu.design_system.theme.Gray700
 import com.eatssu.design_system.theme.pretendardBold
+import com.eatssu.design_system.theme.pretendardMedium
+import com.eatssu.design_system.theme.pretendardRegular
 
 @Composable
 internal fun FavoriteMenuContent(
@@ -320,9 +323,9 @@ private fun FavoriteMenuRow(
     MenuRow(
         text = menuLabel(
             menuName = menu.menuName,
-            restaurant = stringResource(menu.restaurant.displayNameResId),
             isDiscontinued = menu.isDiscontinued,
         ),
+        restaurant = stringResource(menu.restaurant.displayNameResId),
         isFavorite = isFavorite,
         onFavoriteClick = onFavoriteClick,
     )
@@ -337,9 +340,10 @@ private fun MenuSearchResultRow(
     MenuRow(
         text = menuLabel(
             menuName = menu.menuName,
-            restaurant = stringResource(menu.restaurant.displayNameResId),
             query = query,
         ),
+        restaurant = stringResource(menu.restaurant.displayNameResId),
+        isSearchResult = true,
         isFavorite = menu.isFavorite,
         onFavoriteClick = onFavoriteClick,
     )
@@ -348,23 +352,45 @@ private fun MenuSearchResultRow(
 @Composable
 private fun MenuRow(
     text: AnnotatedString,
+    restaurant: String,
     isFavorite: Boolean,
     onFavoriteClick: () -> Unit,
+    isSearchResult: Boolean = false,
 ) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .height(24.dp),
+            .height(IntrinsicSize.Min),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(
-            text = text,
+        Column(
             modifier = Modifier.weight(1f),
-            style = EatssuTheme.typography.body3,
-            color = Gray700,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            Text(
+                text = text,
+                style = EatssuTheme.typography.body2.copy(
+                    fontFamily = if (isSearchResult) pretendardRegular else pretendardMedium,
+                    fontSize = 14.sp,
+                    lineHeight = 20.sp,
+                ),
+                color = Color.Black,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = restaurant,
+                style = EatssuTheme.typography.caption2.copy(
+                    fontFamily = pretendardMedium,
+                    fontSize = 10.sp,
+                    lineHeight = 12.sp,
+                ),
+                color = Color(0xFF9D9D9D),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        Spacer(Modifier.width(8.dp))
         Icon(
             painter = painterResource(
                 if (isFavorite) R.drawable.ic_like_filled else R.drawable.ic_like_line,
@@ -416,7 +442,6 @@ private fun MenuFavoriteEmptyState(
 @Composable
 private fun menuLabel(
     menuName: String,
-    restaurant: String,
     query: String? = null,
     isDiscontinued: Boolean = false,
 ): AnnotatedString = buildAnnotatedString {
@@ -435,18 +460,6 @@ private fun menuLabel(
             )
         }
     }
-
-    append("  ·  ")
-    val restaurantStart = length
-    append(restaurant)
-    addStyle(
-        style = SpanStyle(
-            color = Gray500,
-            fontSize = 12.sp,
-        ),
-        start = restaurantStart - 5,
-        end = length,
-    )
 
     if (isDiscontinued) {
         append("  ")
