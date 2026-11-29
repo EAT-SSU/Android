@@ -38,6 +38,7 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.eatssu.android.presentation.map.iconRes
+import com.eatssu.android.presentation.map.PartnershipFavoriteFeedback
 import com.eatssu.android.presentation.map.model.RestaurantInfo
 import com.eatssu.android.presentation.util.TrackScreenViewEvent
 import com.eatssu.android.R
@@ -49,6 +50,9 @@ import com.eatssu.design_system.theme.Gray400
 import com.eatssu.design_system.theme.Gray500
 import com.eatssu.design_system.theme.Gray600
 import com.eatssu.design_system.theme.Primary
+import com.eatssu.design_system.component.EatSsuSnackbar
+import com.eatssu.design_system.component.EatSsuSnackbarType
+import kotlinx.coroutines.delay
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -62,11 +66,21 @@ fun MapRestaurantBottomSheet(
     onKakaoMapClick: () -> Unit = {},
     onDismiss: () -> Unit = {},
     scrimColor: Color = BottomSheetDefaults.ScrimColor,
+    favoriteFeedback: PartnershipFavoriteFeedback? = null,
+    onUndoFavorite: () -> Unit = {},
+    onDismissFeedback: (Long) -> Unit = {},
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
     LaunchedEffect(Unit) {
         sheetState.show()
+    }
+
+    LaunchedEffect(favoriteFeedback?.eventId) {
+        favoriteFeedback?.let {
+            delay(3500)
+            onDismissFeedback(it.eventId)
+        }
     }
 
     TrackScreenViewEvent(ScreenId.MAP_DETAIL)
@@ -224,9 +238,24 @@ fun MapRestaurantBottomSheet(
                 onNaverMapClick = onNaverMapClick,
             )
 
+            }
+            favoriteFeedback?.let { feedback ->
+                EatSsuSnackbar(
+                    message = stringResource(feedback.messageRes),
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .padding(horizontal = 24.dp)
+                        .padding(bottom = 96.dp)
+                        .fillMaxWidth(),
+                    actionLabel = if (feedback.undoPartnershipId != null) stringResource(R.string.favorite_undo) else null,
+                    onActionClick = onUndoFavorite,
+                    type = if (feedback.isError) EatSsuSnackbarType.Danger else EatSsuSnackbarType.Success,
+                    messageStyle = EatssuTheme.typography.body2,
+                    compact = true,
+                )
+            }
         }
     }
-}
 }
 
 @Preview(showBackground = true)

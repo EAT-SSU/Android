@@ -446,4 +446,5 @@
     <string name="notification_sync_error">알림 정보를 동기화하지 못했어요. 눌러서 다시 시도해주세요.</string>
     <string name="notification_read_error">읽음 상태를 저장하지 못했어요. 잠시 후 다시 시도해주세요.</string>
     <string name="favorite_menu_search_too_short">2글자 이상 입력해주세요.</string>
+    <string name="favorite_partnership_added_snackbar">찜한 제휴에 추가했어요.</string>
 </resources>

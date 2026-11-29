@@ -428,4 +428,5 @@
     <string name="notification_sync_error">Không thể đồng bộ thông báo. Nhấn để thử lại.</string>
     <string name="notification_read_error">Không thể lưu trạng thái đã đọc. Vui lòng thử lại sau.</string>
     <string name="favorite_menu_search_too_short">Nhập ít nhất 2 ký tự.</string>
+    <string name="favorite_partnership_added_snackbar">Đã thêm vào đối tác yêu thích.</string>
 </resources>

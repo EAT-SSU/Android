@@ -75,6 +75,22 @@ class MapViewModel @Inject constructor(
     private val _uiEvent = MutableSharedFlow<UiEvent>()
     val uiEvent: SharedFlow<UiEvent> = _uiEvent
 
+    private val _favoriteFeedback = MutableStateFlow<PartnershipFavoriteFeedback?>(null)
+    val favoriteFeedback: StateFlow<PartnershipFavoriteFeedback?> = _favoriteFeedback.asStateFlow()
+    private val pendingFavoriteIds = mutableSetOf<Int>()
+
+    fun dismissFavoriteFeedback(eventId: Long) {
+        if (_favoriteFeedback.value?.eventId == eventId) _favoriteFeedback.value = null
+    }
+
+    fun undoFavorite() {
+        val feedback = _favoriteFeedback.value ?: return
+        val id = feedback.undoPartnershipId ?: return
+        _favoriteFeedback.value = null
+        val state = (_uiState.value as? UiState.Success)?.data ?: return
+        if (state.partnershipLikeStatus(id) == false) likePartnership(id)
+    }
+
     private val _departmentId = MutableStateFlow<Long>(-1)
     val departmentId: StateFlow<Long> = _departmentId.asStateFlow()
 
@@ -192,6 +208,7 @@ class MapViewModel @Inject constructor(
     }
 
     fun selectPartnershipByStoreName(storeName: String, partnershipId: Int? = null) {
+        _favoriteFeedback.value = null
         val current = uiState.value
         if (current !is UiState.Success) return
         val data = current.data
@@ -224,6 +241,7 @@ class MapViewModel @Inject constructor(
     }
 
     fun clearSelectedPartnership() {
+        _favoriteFeedback.value = null
         val current = uiState.value
         if (current !is UiState.Success) return
 
@@ -237,7 +255,9 @@ class MapViewModel @Inject constructor(
     }
 
     fun likePartnership(id: Int) {
+        if (!pendingFavoriteIds.add(id)) return
         viewModelScope.launch {
+            try {
             val current = _uiState.value as? UiState.Success ?: return@launch
             val wasLiked = current.data.partnershipLikeStatus(id) ?: return@launch
 
@@ -245,11 +265,18 @@ class MapViewModel @Inject constructor(
             _uiState.value = UiState.Success(current.data.togglePartnershipLike(id))
 
             val result = partnershipRepository.likePartnership(id, wasLiked)
-            if (result is ApiResult.Success) return@launch
+            if (result is ApiResult.Success) {
+                _favoriteFeedback.value = PartnershipFavoriteFeedback.success(id, wasLiked)
+                return@launch
+            }
 
             val latest = _uiState.value as? UiState.Success ?: return@launch
             if (latest.data.partnershipLikeStatus(id) == !wasLiked) {
                 _uiState.value = UiState.Success(latest.data.togglePartnershipLike(id))
+            }
+            _favoriteFeedback.value = PartnershipFavoriteFeedback.failure()
+            } finally {
+                pendingFavoriteIds.remove(id)
             }
         }
     }

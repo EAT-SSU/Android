@@ -121,6 +121,7 @@ fun MapRoute(
     onFavoriteClick: () -> Unit = {},
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val favoriteFeedback by viewModel.favoriteFeedback.collectAsStateWithLifecycle()
 
     // UiState에서 Success 상태인 실제 MapState 데이터만 추출
     val mapState: MapState = when (val s = uiState) {
@@ -470,6 +471,9 @@ internal fun MapScreen(
                 MapRestaurantBottomSheet(
                     storeName = info.storeName,
                     isLiked = info.likedByUser,
+                    favoriteFeedback = favoriteFeedback,
+                    onUndoFavorite = viewModel::undoFavorite,
+                    onDismissFeedback = viewModel::dismissFavoriteFeedback,
                     onFavoriteClick = { viewModel.likePartnership(info.id) },
                     storeType = storeType,
                     mapRestaurantList = mapState.restaurantInfoList,
