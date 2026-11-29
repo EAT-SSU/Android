@@ -377,6 +377,7 @@ private fun FavoriteEditContent(
                         isAllSelected = isAllSelected,
                         onToggleSelectAll = { onToggleSelectAll(allIds, isAllSelected) },
                     )
+                    HorizontalDivider(color = Gray200, thickness = 2.dp)
 
                     LazyColumn(
                         modifier = Modifier
@@ -386,14 +387,14 @@ private fun FavoriteEditContent(
                         itemsIndexed(
                             items = partnerships,
                             key = { index, item -> "${item.partnershipId}_$index" },
-                        ) { _, item ->
+                        ) { index, item ->
                             val isSelected = item.partnershipId in selectedPartnershipIds
                             FavoriteEditRow(
                                 item = item,
                                 isSelected = isSelected,
                                 onToggle = { onToggleSelect(item.partnershipId) },
                             )
-                            if (partnerships.last().partnershipId != item.partnershipId) {
+                            if (index < partnerships.lastIndex) {
                                 HorizontalDivider(
                                     modifier = Modifier.padding(horizontal = 24.dp),
                                     color = Gray200,
@@ -439,7 +440,7 @@ private fun FavoriteSelectAllRow(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onToggleSelectAll)
-            .padding(horizontal = 24.dp, vertical = 14.dp),
+            .padding(start = 32.dp, end = 24.dp, top = 8.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         CircularCheckbox(
