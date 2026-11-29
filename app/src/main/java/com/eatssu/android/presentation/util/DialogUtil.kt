@@ -3,11 +3,13 @@ package com.eatssu.android.presentation.util
 import android.app.Dialog
 import android.content.Context
 import android.graphics.Color
+import android.util.TypedValue
 import android.view.Window
 import android.widget.Button
 import android.widget.TextView
 import androidx.annotation.StringRes
 import androidx.core.graphics.drawable.toDrawable
+import androidx.core.content.res.ResourcesCompat
 import com.eatssu.android.R
 
 class DialogBuilder(
@@ -46,6 +48,9 @@ class DialogBuilder(
     // Dialog를 생성 후 바로 열 것인지 여부
     var showWhenStart: Boolean = true
 
+    // Opt in only for the notification designs; other shared dialogs keep their current style.
+    var notificationDesign: Boolean = false
+
     fun onConfirm(action: (dialog: Dialog) -> Unit) = apply {
         this.onConfirm = action
     }
@@ -72,6 +77,26 @@ class DialogBuilder(
 
         val confirmButton = dialog.findViewById<Button>(R.id.dialog_confirm_btn)
         val cancelButton = dialog.findViewById<Button>(R.id.dialog_cancel_btn)
+
+        if (notificationDesign) {
+            val lineHeight = TypedValue.applyDimension(
+                TypedValue.COMPLEX_UNIT_SP, 24f, context.resources.displayMetrics,
+            ).toInt()
+            listOf(
+                dialog.findViewById<TextView>(R.id.dialog_title),
+                dialog.findViewById<TextView>(R.id.dialog_description),
+                confirmButton,
+                cancelButton,
+            ).forEach {
+                it.includeFontPadding = false
+                it.lineHeight = lineHeight
+            }
+            val semibold = ResourcesCompat.getFont(context, com.eatssu.design_system.R.font.pretendard_semibold)
+            listOf(confirmButton, cancelButton).forEach {
+                it.typeface = semibold
+                it.isAllCaps = false
+            }
+        }
 
         confirmButton.text = confirmText
         confirmButton.setOnClickListener {

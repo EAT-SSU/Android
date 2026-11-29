@@ -318,6 +318,7 @@ class MainActivity : BaseActivity<ActivityMainBinding>(
             title = getString(R.string.dialog_notification_pre_permission_title),
             description = getString(R.string.dialog_notification_pre_permission_description),
         ) {
+            notificationDesign = true
             cancelText = getString(R.string.button_later)
             confirmText = getString(R.string.button_allow_notification)
             cancellable = true

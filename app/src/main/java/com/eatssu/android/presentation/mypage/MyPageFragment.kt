@@ -259,6 +259,7 @@ class MyPageFragment : Fragment() {
                 title = getString(R.string.dialog_notification_permission_title),
                 description = getString(R.string.dialog_notification_permission_description)
             ) {
+                notificationDesign = true
                 confirmText = getString(R.string.dialog_settings)
                 cancelText = getString(R.string.button_cancel)
                 onConfirm { dialog ->

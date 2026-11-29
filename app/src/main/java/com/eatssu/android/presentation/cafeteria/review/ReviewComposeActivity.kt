@@ -154,6 +154,7 @@ class ReviewComposeActivity : AppCompatActivity() {
                         title = getString(R.string.review_menu_notification_title),
                         description = getString(R.string.review_menu_notification_description),
                     ) {
+                        notificationDesign = true
                         confirmText = getString(R.string.button_allow_notification)
                         onConfirm { dialog ->
                             dialog.dismiss()
