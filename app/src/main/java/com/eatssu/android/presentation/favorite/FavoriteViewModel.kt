@@ -339,7 +339,12 @@ class FavoriteViewModel @Inject constructor(
     fun submitMenuSearch() {
         val current = (_uiState.value as? UiState.Success)?.data ?: return
         val keyword = current.normalizedMenuSearchQuery
-        if (keyword.length < MENU_SEARCH_MIN_LENGTH) return
+        if (keyword.length < MENU_SEARCH_MIN_LENGTH) {
+            if (keyword.isNotEmpty()) {
+                showMenuSnackbar(R.string.favorite_menu_search_too_short, isError = true)
+            }
+            return
+        }
         if (current.menuSearchLoadState == MenuFavoriteLoadState.Loading &&
             current.submittedMenuSearchQuery == keyword
         ) return

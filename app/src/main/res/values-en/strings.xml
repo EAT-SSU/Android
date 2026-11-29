@@ -423,4 +423,5 @@
     <string name="favorite_remove_partnership">Remove partner from favorites</string>
     <string name="notification_sync_error">Could not sync notifications. Tap to retry.</string>
     <string name="notification_read_error">Could not save the read status. Please try again later.</string>
+    <string name="favorite_menu_search_too_short">Enter at least 2 characters.</string>
 </resources>

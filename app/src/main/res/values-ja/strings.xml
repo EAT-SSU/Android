@@ -427,4 +427,5 @@
     <string name="favorite_remove_partnership">提携店をお気に入りから削除</string>
     <string name="notification_sync_error">通知を同期できませんでした。タップして再試行してください。</string>
     <string name="notification_read_error">既読状態を保存できませんでした。しばらくしてから再試行してください。</string>
+    <string name="favorite_menu_search_too_short">2文字以上入力してください。</string>
 </resources>

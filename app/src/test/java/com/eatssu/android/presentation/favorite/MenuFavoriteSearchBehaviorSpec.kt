@@ -21,6 +21,26 @@ import kotlinx.coroutines.launch
 
 class MenuFavoriteSearchBehaviorSpec : AppBehaviorSpec({
     given("엔터로 요청하는 메뉴 검색") {
+        then("한 글자 검색은 오류 안내를 보내고 빈 검색은 안내 없이 무시한다") {
+            val fixture = SearchFixture()
+            val vm = fixture.viewModel()
+            val events = mutableListOf<FavoriteMenuSnackbarEvent>()
+            val scope = CoroutineScope(Dispatchers.Unconfined)
+            val job = scope.launch { vm.menuSnackbarEvents.collect { events += it } }
+            try {
+                vm.onMenuSearchQueryChanged(" 김 ")
+                vm.submitMenuSearch()
+                events.single().messageRes shouldBe R.string.favorite_menu_search_too_short
+                events.single().isError shouldBe true
+                vm.onMenuSearchQueryChanged(" ")
+                vm.submitMenuSearch()
+                events.size shouldBe 1
+                coVerify(exactly = 0) { fixture.repository.searchMenus(any()) }
+            } finally {
+                job.cancel()
+                scope.cancel()
+            }
+        }
         then("포커스와 타이핑은 요청하지 않고 한 글자는 엔터를 눌러도 요청하지 않는다") {
             val fixture = SearchFixture()
             val vm = fixture.viewModel()
