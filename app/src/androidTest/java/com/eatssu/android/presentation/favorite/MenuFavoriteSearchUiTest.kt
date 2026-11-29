@@ -143,6 +143,38 @@ class MenuFavoriteSearchUiTest {
     }
 
     @Test
+    fun menuAndRestaurantAreSeparateLinesAndEmptyStateKeepsTodayAccordion() {
+        val favorite = FavoriteMenu(42L, "QA geometry menu", Restaurant.HAKSIK, false)
+        val state = mutableStateOf(FavoriteState(
+            favoriteMenus = listOf(favorite),
+            favoriteMenuLoadState = MenuFavoriteLoadState.Success,
+        ))
+        launch {
+            FavoriteScreen(
+                uiState = UiState.Success(state.value),
+                onStoreTypeSelected = {},
+                onPartnershipClick = {},
+            )
+        }.use {
+            val menuBounds = Rect().also { awaitText(favorite.menuName).getBoundsInScreen(it) }
+            val restaurantBounds = Rect().also {
+                awaitText(context.getString(Restaurant.HAKSIK.displayNameResId)).getBoundsInScreen(it)
+            }
+            assertTrue("Restaurant label must be below the menu", restaurantBounds.top >= menuBounds.bottom)
+            assertTrue("Restaurant label must be smaller", restaurantBounds.height() < menuBounds.height())
+            instrumentation.runOnMainSync { state.value = state.value.copy(favoriteMenus = emptyList()) }
+            val accordionBounds = Rect().also {
+                awaitText(context.getString(R.string.today_favorite_title)).getBoundsInScreen(it)
+            }
+            val emptyBounds = Rect().also {
+                awaitText(context.getString(R.string.favorite_menu_empty_title)).getBoundsInScreen(it)
+            }
+            assertTrue("Empty message must not overlap the retained accordion", emptyBounds.top >= accordionBounds.bottom)
+            screenshot("favorite-empty-responsive")
+        }
+    }
+
+    @Test
     fun alreadySavedMenusDoNotAccumulateInNextSelectionAndSaveDisablesAgain() {
         val names = listOf("맑은미역국", "배추김치", "연탄불맛돈불고기", "양배추찜")
         val menus = names.mapIndexed { index, name ->

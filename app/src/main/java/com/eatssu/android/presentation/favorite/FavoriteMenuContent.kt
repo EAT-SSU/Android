@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -179,7 +180,7 @@ internal fun FavoriteMenuContent(
                                         MenuFavoriteEmptyState(
                                             stringResource(R.string.favorite_menu_search_empty_title),
                                             stringResource(R.string.favorite_menu_search_empty_description),
-                                            modifier = Modifier.height(emptyHeight),
+                                            modifier = Modifier.heightIn(min = emptyHeight),
                                         )
                                     }
                                     items(
@@ -225,7 +226,7 @@ internal fun FavoriteMenuContent(
                             MenuFavoriteEmptyState(
                                 stringResource(R.string.favorite_menu_empty_title),
                                 stringResource(R.string.favorite_menu_empty_description),
-                                modifier = Modifier.height(emptyHeight),
+                                modifier = Modifier.heightIn(min = emptyHeight),
                             )
                         }
                         items(state.favoriteMenus, key = { "favorite-${it.menuId}" }) { menu ->
