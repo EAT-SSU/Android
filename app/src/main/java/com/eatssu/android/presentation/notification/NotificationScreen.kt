@@ -30,6 +30,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.eatssu.android.R
 import com.eatssu.android.domain.model.notification.MenuNotification
 import com.eatssu.common.enums.Time
@@ -41,6 +42,8 @@ import com.eatssu.design_system.theme.Gray700
 import com.eatssu.design_system.theme.Primary
 import com.eatssu.design_system.theme.Secondary
 import com.eatssu.design_system.theme.White
+import com.eatssu.design_system.theme.pretendardMedium
+import com.eatssu.design_system.theme.pretendardSemiBold
 import kotlinx.coroutines.delay
 import java.time.Duration
 import java.time.Instant
@@ -75,12 +78,12 @@ internal fun NotificationScreen(
             ) {
                 Text(
                     stringResource(R.string.notification_empty_title),
-                    style = EatssuTheme.typography.subtitle2,
+                    style = EatssuTheme.typography.subtitle2.copy(lineHeight = 24.sp),
                     color = Gray600,
                 )
                 Text(
                     stringResource(R.string.notification_empty_description),
-                    style = EatssuTheme.typography.caption2,
+                    style = EatssuTheme.typography.caption2.copy(fontFamily = pretendardMedium),
                     color = Gray600,
                 )
             }
@@ -128,7 +131,7 @@ internal fun NotificationScreen(
                                     onClick = onMarkAllRead,
                                 )
                                 .padding(vertical = 8.dp),
-                            style = EatssuTheme.typography.button2,
+                            style = EatssuTheme.typography.button2.copy(fontFamily = pretendardSemiBold),
                             color = if (hasUnread) Gray600 else Gray600.copy(alpha = 0.2f),
                         )
                     }
@@ -142,7 +145,7 @@ internal fun NotificationScreen(
                         modifier = Modifier
                             .align(Alignment.CenterHorizontally)
                             .padding(top = 16.dp, bottom = 28.dp),
-                        style = EatssuTheme.typography.caption2,
+                        style = EatssuTheme.typography.caption2.copy(fontFamily = pretendardMedium),
                         color = Gray500,
                     )
                 }
@@ -197,7 +200,7 @@ private fun NotificationRow(
                     style = EatssuTheme.typography.subtitle1,
                     color = Gray700
                 )
-                Text(time, style = EatssuTheme.typography.caption2, color = Gray600)
+                Text(time, style = EatssuTheme.typography.caption2.copy(fontFamily = pretendardMedium), color = Gray600)
             }
             Text(notification.body, style = EatssuTheme.typography.body3, color = Gray600)
         }
