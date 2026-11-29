@@ -99,7 +99,6 @@ import com.eatssu.design_system.theme.pretendardMedium
 import com.eatssu.design_system.theme.pretendardSemiBold
 import com.eatssu.design_system.theme.Primary
 import com.eatssu.design_system.theme.White
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
@@ -145,7 +144,6 @@ fun FavoriteRoute(
         onPartnershipClick = onPartnershipClick,
         onRemoveFavorite = viewModel::removeFavorite,
         onRemoveFavorites = viewModel::removeFavorites,
-        onRestoreFavorites = viewModel::restoreFavorites,
         onMenuSearchQueryChanged = viewModel::onMenuSearchQueryChanged,
         onMenuSearchFocusChanged = viewModel::onMenuSearchFocusChanged,
         onMenuSearchSubmit = viewModel::submitMenuSearch,
@@ -153,6 +151,12 @@ fun FavoriteRoute(
         onSearchFavoriteClick = viewModel::toggleMenuFavorite,
         onFavoriteMenuClick = viewModel::toggleFavoriteMenu,
         menuSnackbarEvent = menuSnackbarEvent,
+        onUndoSnackbar = {
+            val event = menuSnackbarEvent
+            menuSnackbarEvent = null
+            event?.removedMenu?.let(viewModel::restoreMenu)
+            event?.removedPartnerships?.let(viewModel::restoreFavorites)
+        },
         todayMenuState = todayState,
         onTodayToggleExpanded = viewModel::toggleTodayMenus,
         onTodayChangeMeal = viewModel::changeTodayMeal,
@@ -171,7 +175,6 @@ internal fun FavoriteScreen(
     onPartnershipClick: (PartnershipRestaurant) -> Unit,
     onRemoveFavorite: (Int) -> Unit = {},
     onRemoveFavorites: (Set<Int>) -> Unit = {},
-    onRestoreFavorites: (List<FavoritePartnershipItem>) -> Unit = {},
     onMenuSearchQueryChanged: (String) -> Unit = {},
     onMenuSearchFocusChanged: (Boolean) -> Unit = {},
     onMenuSearchSubmit: () -> Unit = {},
@@ -179,6 +182,7 @@ internal fun FavoriteScreen(
     onSearchFavoriteClick: (MenuFavoriteSearchResult) -> Unit = {},
     onFavoriteMenuClick: (FavoriteMenu) -> Unit = {},
     menuSnackbarEvent: FavoriteMenuSnackbarEvent? = null,
+    onUndoSnackbar: () -> Unit = {},
     todayMenuState: TodayMenuFavoriteState = TodayMenuFavoriteState(),
     onTodayToggleExpanded: () -> Unit = {},
     onTodayChangeMeal: (Restaurant, Time) -> Unit = { _, _ -> },
@@ -187,16 +191,8 @@ internal fun FavoriteScreen(
     onTodayRetry: () -> Unit = {},
 ) {
     var selectedPage by rememberSaveable { mutableStateOf(if (showPartnership) PARTNERSHIP_PAGE else MENU_PAGE) }
-    val scope = rememberCoroutineScope()
     var isEditMode by remember { mutableStateOf(false) }
     var selectedPartnershipIds by remember { mutableStateOf(setOf<Int>()) }
-    var lastDeletedPartnerships by remember {
-        mutableStateOf<List<FavoritePartnershipItem>>(
-            emptyList()
-        )
-    }
-    var showDeleteSnackbar by remember { mutableStateOf(false) }
-    var snackbarJob by remember { mutableStateOf<Job?>(null) }
 
     BackHandler(enabled = isEditMode) {
         isEditMode = false
@@ -268,19 +264,7 @@ internal fun FavoriteScreen(
                             selectedPartnershipIds = if (isAllSelected) emptySet() else allIds
                         },
                         onDelete = {
-                            val deletedItems =
-                                (uiState as? UiState.Success)?.data?.partnerships?.filter { it.partnershipId in selectedPartnershipIds }
-                                    .orEmpty()
                             onRemoveFavorites(selectedPartnershipIds)
-                            if (deletedItems.isNotEmpty()) {
-                                lastDeletedPartnerships = deletedItems
-                                showDeleteSnackbar = true
-                                snackbarJob?.cancel()
-                                snackbarJob = scope.launch {
-                                    delay(3500)
-                                    showDeleteSnackbar = false
-                                }
-                            }
                             selectedPartnershipIds = emptySet()
                             isEditMode = false
                         },
@@ -301,20 +285,7 @@ internal fun FavoriteScreen(
                                 uiState = uiState,
                                 onStoreTypeSelected = onStoreTypeSelected,
                                 onPartnershipClick = onPartnershipClick,
-                                onRemoveFavorite = { id ->
-                                    val deletedItem =
-                                        (uiState as? UiState.Success)?.data?.partnerships?.find { it.partnershipId == id }
-                                    onRemoveFavorite(id)
-                                    if (deletedItem != null) {
-                                        lastDeletedPartnerships = listOf(deletedItem)
-                                        showDeleteSnackbar = true
-                                        snackbarJob?.cancel()
-                                        snackbarJob = scope.launch {
-                                            delay(3500)
-                                            showDeleteSnackbar = false
-                                        }
-                                    }
-                                },
+                                onRemoveFavorite = onRemoveFavorite,
                                 onEditClick = {
                                     isEditMode = true
                                     selectedPartnershipIds = emptySet()
@@ -342,35 +313,14 @@ internal fun FavoriteScreen(
             }
 
             AnimatedVisibility(
-                visible = showDeleteSnackbar,
-                enter = fadeIn() + slideInVertically { it / 2 },
-                exit = fadeOut() + slideOutVertically { it / 2 },
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .padding(bottom = 8.dp),
-            ) {
-                EatSsuSnackbar(
-                    message = stringResource(R.string.favorite_deleted_snackbar),
-                    actionLabel = stringResource(R.string.favorite_undo),
-                    onActionClick = {
-                        snackbarJob?.cancel()
-                        showDeleteSnackbar = false
-                        onRestoreFavorites(lastDeletedPartnerships)
-                        lastDeletedPartnerships = emptyList()
-                    },
-                    type = EatSsuSnackbarType.Success,
-                )
-            }
-
-            AnimatedVisibility(
                 visible = menuSnackbarEvent != null,
                 enter = fadeIn() + slideInVertically { it / 2 },
                 exit = fadeOut() + slideOutVertically { it / 2 },
                 modifier = Modifier
                     .imePadding()
                     .align(Alignment.BottomCenter)
-                    .padding(horizontal = 8.dp)
-                    .padding(bottom = 6.dp),
+                    .padding(horizontal = 24.dp)
+                    .padding(bottom = 20.dp),
             ) {
                 menuSnackbarEvent?.let { event ->
                     EatSsuSnackbar(
@@ -378,6 +328,15 @@ internal fun FavoriteScreen(
                         modifier = Modifier.fillMaxWidth(),
                         messageStyle = EatssuTheme.typography.body2,
                         maxLines = 1,
+                        compact = true,
+                        actionLabel = if (event.removedMenu != null || event.removedPartnerships.isNotEmpty()) {
+                            stringResource(R.string.favorite_undo)
+                        } else null,
+                        onActionClick = onUndoSnackbar,
+                        actionStyle = EatssuTheme.typography.button2.copy(
+                            fontSize = if (event.removedMenu != null) 12.sp else 14.sp,
+                            lineHeight = if (event.removedMenu != null) 18.sp else 20.sp,
+                        ),
                         type = if (event.isError) {
                             EatSsuSnackbarType.Danger
                         } else {

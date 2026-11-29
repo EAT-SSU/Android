@@ -158,6 +158,31 @@ class MenuFavoriteSearchBehaviorSpec : AppBehaviorSpec({
                 job.cancel(); scope.cancel()
             }
         }
+        then("검색에서 삭제한 메뉴는 취소하면 서버와 검색 하트, 찜 목록이 함께 복원된다") {
+            val fixture = SearchFixture()
+            val item = searchMenu(1, "김치찌개", true)
+            coEvery { fixture.repository.searchMenus("김치") } returns ApiResult.Success(listOf(item))
+            coEvery { fixture.repository.removeFavoriteMenu(1) } returns ApiResult.Success(Unit)
+            coEvery { fixture.repository.addFavoriteMenu(1) } returns ApiResult.Success(Unit)
+            val vm = fixture.viewModel()
+            val events = mutableListOf<FavoriteMenuSnackbarEvent>()
+            val scope = CoroutineScope(Dispatchers.Unconfined)
+            val job = scope.launch { vm.menuSnackbarEvents.collect { events += it } }
+            try {
+                vm.onMenuSearchQueryChanged("김치")
+                vm.submitMenuSearch()
+                vm.toggleMenuFavorite(item)
+                val removed = requireNotNull(events.last().removedMenu)
+                vm.state().menuSearchResults.single().isFavorite shouldBe false
+                vm.restoreMenu(removed)
+                vm.state().menuSearchResults.single().isFavorite shouldBe true
+                vm.state().favoriteMenus.single().menuId shouldBe 1L
+                coVerify(exactly = 1) { fixture.repository.addFavoriteMenu(1) }
+            } finally {
+                job.cancel()
+                scope.cancel()
+            }
+        }
     }
 })
 
