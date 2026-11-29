@@ -360,6 +360,7 @@ private fun MenuRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .padding(start = if (isSearchResult) 0.dp else 2.dp, end = if (isSearchResult) 4.dp else 2.dp)
             .height(IntrinsicSize.Min),
         verticalAlignment = Alignment.CenterVertically,
     ) {
