@@ -4,6 +4,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -33,8 +36,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.eatssu.android.presentation.map.iconRes
@@ -50,11 +51,15 @@ import com.eatssu.design_system.theme.Gray400
 import com.eatssu.design_system.theme.Gray500
 import com.eatssu.design_system.theme.Gray600
 import com.eatssu.design_system.theme.Primary
+import com.eatssu.design_system.theme.pretendardBold
+import com.eatssu.design_system.theme.pretendardMedium
+import com.eatssu.design_system.theme.pretendardSemiBold
+import androidx.compose.ui.unit.sp
 import com.eatssu.design_system.component.EatSsuSnackbar
 import com.eatssu.design_system.component.EatSsuSnackbarType
 import kotlinx.coroutines.delay
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun MapRestaurantBottomSheet(
     storeName: String,
@@ -97,23 +102,23 @@ fun MapRestaurantBottomSheet(
                 modifier = Modifier
                     .fillMaxWidth()
                     .background(White)
-                    .padding(bottom = 40.dp)
+                    .padding(bottom = 20.dp)
             ) {
             // 상단 회색 바
-            Spacer(modifier = Modifier.height(14.dp))
+            Spacer(modifier = Modifier.height(20.dp))
 
             Box(
                 modifier = Modifier
                     .align(Alignment.CenterHorizontally)
                     .width(30.dp)
-                    .height(2.dp)
+                    .height(4.dp)
                     .background(
                         color = Gray400,
                         shape = RoundedCornerShape(10.dp)
                     )
             )
 
-            Spacer(modifier = Modifier.height(14.dp))
+            Spacer(modifier = Modifier.height(12.dp))
 
             // 상단 타이틀 라인
             Row(
@@ -125,7 +130,11 @@ fun MapRestaurantBottomSheet(
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = storeName,
-                        style = EatssuTheme.typography.subtitle2
+                        style = EatssuTheme.typography.subtitle1.copy(
+                            fontFamily = pretendardBold,
+                            fontSize = 18.sp,
+                            lineHeight = 24.sp,
+                        ),
                     )
 
                     Spacer(modifier = Modifier.height(4.dp))
@@ -133,7 +142,7 @@ fun MapRestaurantBottomSheet(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Box(
                             modifier = Modifier
-                                .size(16.dp)
+                                .size(20.dp)
                                 .clip(CircleShape)
                                 .background(Primary),
                             contentAlignment = Alignment.Center
@@ -141,7 +150,7 @@ fun MapRestaurantBottomSheet(
                             Image(
                                 painter = painterResource(id = storeType.iconRes),
                                 contentDescription = storeName,
-                                modifier = Modifier.size(13.dp)
+                                modifier = Modifier.size(16.dp)
                             )
                         }
 
@@ -149,8 +158,8 @@ fun MapRestaurantBottomSheet(
 
                         Text(
                             text = stringResource(id = storeType.displayNameResId),
-                            style = EatssuTheme.typography.caption3,
-                            color = Gray400,
+                            style = EatssuTheme.typography.body2,
+                            color = Gray500,
                         )
                     }
                 }
@@ -172,7 +181,7 @@ fun MapRestaurantBottomSheet(
                 }
             }
 
-            Spacer(modifier = Modifier.height(20.dp))
+            Spacer(modifier = Modifier.height(24.dp))
 
             // 제휴 리스트
             LazyColumn(
@@ -182,6 +191,11 @@ fun MapRestaurantBottomSheet(
             ) {
                 itemsIndexed(mapRestaurantList) { index, item ->
                     Column(modifier = Modifier.padding(horizontal = 24.dp)) {
+                        if (index > 0) Spacer(Modifier.height(12.dp))
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
                         Text(
                             text = buildAnnotatedString {
                                 when {
@@ -199,26 +213,26 @@ fun MapRestaurantBottomSheet(
                                     }
                                 }
 
-                                append("   ")
-                                withStyle(style = SpanStyle(color = Gray500, fontSize = EatssuTheme.typography.caption3.fontSize)) {
-                                    append(item.period)
-                                }
                             },
                             style = EatssuTheme.typography.body2,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(top = 10.dp)
                         )
+                        Text(
+                            text = item.period,
+                            modifier = Modifier.padding(top = 1.dp),
+                            style = EatssuTheme.typography.caption2.copy(fontFamily = pretendardMedium),
+                            color = Gray500,
+                        )
+                        }
 
                         Spacer(modifier = Modifier.height(4.dp))
 
                         Text(
                             text = item.benefit,
-                            style = EatssuTheme.typography.caption2,
+                            style = EatssuTheme.typography.body3,
                             color = Gray600
                         )
 
-                        Spacer(modifier = Modifier.height(10.dp))
+                        Spacer(modifier = Modifier.height(12.dp))
 
                         if (index < mapRestaurantList.lastIndex) {
                             Box(
@@ -226,7 +240,6 @@ fun MapRestaurantBottomSheet(
                                     .fillMaxWidth()
                                     .height(1.dp)
                                     .background(Gray200)
-                                    .padding(vertical = 10.dp)
                             )
                         }
                     }
@@ -236,6 +249,7 @@ fun MapRestaurantBottomSheet(
             MapLinkButtons(
                 onKakaoMapClick = onKakaoMapClick,
                 onNaverMapClick = onNaverMapClick,
+                rowHeight = 48.dp,
             )
 
             }
@@ -245,12 +259,13 @@ fun MapRestaurantBottomSheet(
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .padding(horizontal = 24.dp)
-                        .padding(bottom = 124.dp)
+                        .padding(bottom = 88.dp)
                         .fillMaxWidth(),
                     actionLabel = if (feedback.undoPartnershipId != null) stringResource(R.string.favorite_undo) else null,
                     onActionClick = onUndoFavorite,
                     type = if (feedback.isError) EatSsuSnackbarType.Danger else EatSsuSnackbarType.Success,
                     messageStyle = EatssuTheme.typography.body2,
+                    actionStyle = EatssuTheme.typography.button2.copy(fontFamily = pretendardSemiBold),
                     compact = true,
                 )
             }
