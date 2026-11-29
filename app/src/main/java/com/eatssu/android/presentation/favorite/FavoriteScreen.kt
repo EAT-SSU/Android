@@ -37,6 +37,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -594,12 +595,18 @@ private fun FavoritePartnershipContent(
                     itemsIndexed(
                         items = uiState.data.filteredPartnerships,
                         key = { index, item -> "${item.partnershipId}_$index" },
-                    ) { _, item ->
+                    ) { index, item ->
                         FavoriteSwipeToDismissItem(
                             item = item,
                             onClick = { item.detail?.let(onPartnershipClick) },
                             onRemoveFavorite = onRemoveFavorite,
                         )
+                        if (index < uiState.data.filteredPartnerships.lastIndex) {
+                            HorizontalDivider(
+                                modifier = Modifier.padding(horizontal = 24.dp),
+                                color = Gray200,
+                            )
+                        }
                     }
                 }
             }
@@ -667,7 +674,7 @@ private fun FavoriteSwipeToDismissItem(
         ) {
             Box(
                 modifier = Modifier
-                    .size(40.dp)
+                    .size(36.dp)
                     .clip(CircleShape)
                     .background(Color(0xFFE53935))
                     .clickable {
@@ -680,7 +687,7 @@ private fun FavoriteSwipeToDismissItem(
                     painter = painterResource(R.drawable.ic_remove),
                     contentDescription = stringResource(R.string.button_delete),
                     tint = Color.White,
-                    modifier = Modifier.size(22.dp),
+                    modifier = Modifier.size(24.dp),
                 )
             }
         }
@@ -736,23 +743,23 @@ private fun FavoritePartnershipRow(
             .fillMaxWidth()
             .background(Color.White)
             .clickable(onClick = onClick)
-            .padding(horizontal = 24.dp, vertical = 18.dp),
+            .padding(horizontal = 24.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
             modifier = Modifier
-                .size(46.dp)
+                .size(36.dp)
                 .background(Primary, CircleShape),
             contentAlignment = Alignment.Center,
         ) {
             Image(
                 painter = painterResource(item.storeType.iconRes),
                 contentDescription = null,
-                modifier = Modifier.size(28.dp),
+                modifier = Modifier.size(24.dp),
             )
         }
 
-        Spacer(modifier = Modifier.width(14.dp))
+        Spacer(modifier = Modifier.width(12.dp))
 
         Column(modifier = Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -766,7 +773,7 @@ private fun FavoritePartnershipRow(
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
                     text = item.storeType.value,
-                    style = EatssuTheme.typography.caption2,
+                    style = EatssuTheme.typography.caption2.copy(fontFamily = pretendardMedium),
                     color = Gray600,
                 )
             }
