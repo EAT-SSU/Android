@@ -7,6 +7,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
@@ -29,6 +30,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -44,6 +46,8 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -72,6 +76,7 @@ import com.eatssu.design_system.theme.Gray700
 import com.eatssu.design_system.theme.pretendardBold
 import com.eatssu.design_system.theme.pretendardMedium
 import com.eatssu.design_system.theme.pretendardRegular
+import com.eatssu.design_system.theme.pretendardSemiBold
 
 @Composable
 internal fun FavoriteMenuContent(
@@ -129,10 +134,15 @@ internal fun FavoriteMenuContent(
                         .padding(start = 24.dp, end = 24.dp, top = 24.dp),
                 )
                 Spacer(Modifier.height(20.dp))
+                BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+                val viewportHeight = maxHeight
+                var todayHeightPx by remember { mutableIntStateOf(0) }
+                val density = LocalDensity.current
+                val emptyHeight = (viewportHeight - 24.dp - if (state.isMenuSearchMode) {
+                    0.dp
+                } else with(density) { todayHeightPx.toDp() }).coerceAtLeast(50.dp)
                 LazyColumn(
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxWidth(),
+                    modifier = Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(
                         start = 24.dp,
                         end = 24.dp,
@@ -140,6 +150,7 @@ internal fun FavoriteMenuContent(
                     ),
                 ) {
                     if (!state.isMenuSearchMode) item(key = "today") {
+                        Box(Modifier.onSizeChanged { todayHeightPx = it.height }) {
                         TodayMenuAccordion(
                             state = todayMenuState,
                             favoriteIds = favoriteIds,
@@ -150,6 +161,7 @@ internal fun FavoriteMenuContent(
                             onSave = onTodaySave,
                             onRetry = onTodayRetry,
                         )
+                        }
                     }
                     if (state.isMenuSearchMode) {
                         if (state.hasSubmittedMenuSearch) {
@@ -167,6 +179,7 @@ internal fun FavoriteMenuContent(
                                         MenuFavoriteEmptyState(
                                             stringResource(R.string.favorite_menu_search_empty_title),
                                             stringResource(R.string.favorite_menu_search_empty_description),
+                                            modifier = Modifier.height(emptyHeight),
                                         )
                                     }
                                     items(
@@ -189,7 +202,7 @@ internal fun FavoriteMenuContent(
                                 Spacer(Modifier.height(16.dp))
                                 Text(
                                     stringResource(R.string.favorite_menu_section_title),
-                                    style = EatssuTheme.typography.subtitle1,
+                                    style = EatssuTheme.typography.subtitle2.copy(lineHeight = 24.sp),
                                     color = Gray700
                                 )
                                 Spacer(Modifier.height(12.dp))
@@ -212,6 +225,7 @@ internal fun FavoriteMenuContent(
                             MenuFavoriteEmptyState(
                                 stringResource(R.string.favorite_menu_empty_title),
                                 stringResource(R.string.favorite_menu_empty_description),
+                                modifier = Modifier.height(emptyHeight),
                             )
                         }
                         items(state.favoriteMenus, key = { "favorite-${it.menuId}" }) { menu ->
@@ -222,6 +236,7 @@ internal fun FavoriteMenuContent(
                             Spacer(Modifier.height(12.dp))
                         }
                     }
+                }
                 }
             }
         }
@@ -415,11 +430,10 @@ private fun MenuRow(
 private fun MenuFavoriteEmptyState(
     title: String,
     description: String,
+    modifier: Modifier = Modifier,
 ) {
     Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(260.dp),
+        modifier = modifier.fillMaxWidth(),
         contentAlignment = Alignment.Center,
     ) {
         Column(
@@ -428,12 +442,15 @@ private fun MenuFavoriteEmptyState(
         ) {
             Text(
                 text = title,
-                style = EatssuTheme.typography.subtitle1,
+                style = EatssuTheme.typography.subtitle2.copy(
+                    fontFamily = pretendardSemiBold,
+                    lineHeight = 24.sp,
+                ),
                 color = Gray700,
             )
             Text(
                 text = description,
-                style = EatssuTheme.typography.caption2,
+                style = EatssuTheme.typography.caption2.copy(fontFamily = pretendardMedium),
                 color = Gray600,
             )
         }
