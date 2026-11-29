@@ -57,7 +57,7 @@ fun MapStyleTabs(
                             fontWeight = if (selectedPage == index) FontWeight.Bold else FontWeight.Normal,
                         ),
                         color = if (selectedPage == index) Primary else Gray500,
-                        maxLines = 1,
+                        maxLines = if (favoritesDesign) 1 else Int.MAX_VALUE,
                     )
                 },
             )
