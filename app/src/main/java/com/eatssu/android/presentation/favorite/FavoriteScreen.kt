@@ -93,6 +93,7 @@ import com.eatssu.common.enums.Time
 import com.eatssu.design_system.component.DelayedLoadingIndicator
 import com.eatssu.design_system.component.EatSsuSnackbar
 import com.eatssu.design_system.component.EatSsuSnackbarType
+import com.eatssu.design_system.theme.Danger
 import com.eatssu.design_system.theme.EatssuTheme
 import com.eatssu.design_system.theme.Error
 import com.eatssu.design_system.theme.Gray200
@@ -710,7 +711,7 @@ private fun FavoriteSwipeToDismissItem(
                 modifier = Modifier
                     .size(36.dp)
                     .clip(CircleShape)
-                    .background(Color(0xFFE53935))
+                    .background(Danger)
                     .clickable {
                         scope.launch { offsetX.animateTo(0f) }
                         onRemoveFavorite(item.partnershipId)
@@ -718,9 +719,9 @@ private fun FavoriteSwipeToDismissItem(
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
-                    painter = painterResource(R.drawable.ic_remove),
+                    painter = painterResource(R.drawable.ic_favorite_swipe_delete),
                     contentDescription = stringResource(R.string.button_delete),
-                    tint = Color.White,
+                    tint = Color.Unspecified,
                     modifier = Modifier.size(24.dp),
                 )
             }
