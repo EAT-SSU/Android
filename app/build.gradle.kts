@@ -30,8 +30,8 @@ android {
         applicationId = "com.eatssu.android"
         minSdk = 28
         targetSdk = 37
-        versionCode = 73
-        versionName = "3.2.18"
+        versionCode = 76
+        versionName = "3.2.19"
 
       testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -173,16 +173,6 @@ android {
     testOptions {
         unitTests.all {
             it.useJUnitPlatform()
-        }
-    }
-}
-
-androidComponents {
-    onVariants(selector().withBuildType("debug")) { variant ->
-        variant.outputs.forEach { output ->
-            // App Distribution QA version, independent of the Play Store release.
-            output.versionCode.set(76)
-            output.versionName.set("3.2.19")
         }
     }
 }
