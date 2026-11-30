@@ -20,6 +20,8 @@ fun EatSsuButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    shape: androidx.compose.ui.graphics.Shape = RoundedCornerShape(12.dp),
+    textStyle: androidx.compose.ui.text.TextStyle = EatssuTheme.typography.button1,
 ) {
     Button(
         onClick = onClick,
@@ -27,7 +29,7 @@ fun EatSsuButton(
             .fillMaxWidth()
             .height(50.dp),
         enabled = enabled,
-        shape = RoundedCornerShape(12.dp),
+        shape = shape,
         colors = ButtonDefaults.buttonColors(
             containerColor = MaterialTheme.colorScheme.primary,
             contentColor = Color.White,
@@ -38,7 +40,7 @@ fun EatSsuButton(
         Text(
             text = text,
             modifier = Modifier,
-            style = EatssuTheme.typography.button1,
+            style = textStyle,
         )
     }
 }

@@ -423,6 +423,7 @@ internal fun MapScreen(
 ) {
     val analyticsTracker = LocalAnalyticsTracker.current
     var showFestivalHelp by rememberSaveable { mutableStateOf(false) }
+    val favoriteFeedback by viewModel.favoriteFeedback.collectAsStateWithLifecycle()
     val markerItems = mapState.visiblePartnerships.toMarkerItems()
     val clusterItems = remember(markerItems) {
         markerItems.associateBy { marker ->
@@ -470,6 +471,9 @@ internal fun MapScreen(
                 MapRestaurantBottomSheet(
                     storeName = info.storeName,
                     isLiked = info.likedByUser,
+                    favoriteFeedback = favoriteFeedback,
+                    onUndoFavorite = viewModel::undoFavorite,
+                    onDismissFeedback = viewModel::dismissFavoriteFeedback,
                     onFavoriteClick = { viewModel.likePartnership(info.id) },
                     storeType = storeType,
                     mapRestaurantList = mapState.restaurantInfoList,

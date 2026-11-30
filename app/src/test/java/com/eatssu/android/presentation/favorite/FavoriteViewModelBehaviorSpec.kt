@@ -78,6 +78,43 @@ class FavoriteViewModelBehaviorSpec : AppBehaviorSpec({
         }
     }
 
+    given("제휴 삭제 성공 후에만 표시하는 취소 안내") {
+        then("일부 삭제 실패 시 성공한 항목만 취소 대상에 넣고 서버에 복원한다") {
+            val repository = mockk<PartnershipRepository>()
+            val order = mockk<FavoritePartnershipDataStore>()
+            val menus = mockk<MenuFavoriteRepository>()
+            val first = samplePartnership(storeName = "first")
+            val second = samplePartnership(
+                storeName = "second",
+                infos = first.partnershipInfos.map { it.copy(id = 2) },
+            )
+            coEvery { repository.getUserFavoritePartnerships() } returns listOf(first, second)
+            coEvery { order.reconcile(listOf(1, 2)) } returns listOf(1, 2)
+            coEvery { menus.getFavoriteMenus() } returns ApiResult.Success(emptyList())
+            coEvery { repository.likePartnership(1, true) } returns ApiResult.Success(Unit)
+            coEvery { repository.likePartnership(2, true) } returns ApiResult.Failure(500, "failed")
+            coEvery { repository.likePartnership(1, false) } returns ApiResult.Success(Unit)
+            val vm = FavoriteViewModel(repository, order, menus)
+            vm.loadFavorites()
+            val events = mutableListOf<FavoriteMenuSnackbarEvent>()
+            val scope = CoroutineScope(Dispatchers.Unconfined)
+            val job = scope.launch { vm.menuSnackbarEvents.collect { events += it } }
+            try {
+                vm.removeFavorites(setOf(1, 2))
+                (vm.uiState.value as UiState.Success).data.partnerships.map { it.partnershipId } shouldBe listOf(2)
+                val deleted = events.last().removedPartnerships
+                deleted.map { it.partnershipId } shouldBe listOf(1)
+                vm.restoreFavorites(deleted)
+                (vm.uiState.value as UiState.Success).data.partnerships.map { it.partnershipId }.toSet() shouldBe setOf(1, 2)
+                coVerify(exactly = 1) { repository.likePartnership(1, false) }
+                coVerify(exactly = 0) { repository.likePartnership(2, false) }
+            } finally {
+                job.cancel()
+                scope.cancel()
+            }
+        }
+    }
+
     given("메뉴 찜 화면") {
         val partnershipRepository = mockk<PartnershipRepository>()
         val dataStore = mockk<FavoritePartnershipDataStore>()

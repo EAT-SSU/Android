@@ -3,6 +3,7 @@ package com.eatssu.android.presentation.favorite
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
@@ -20,6 +21,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.offset
@@ -37,11 +39,13 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -56,6 +60,8 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.dimensionResource
@@ -87,6 +93,7 @@ import com.eatssu.common.enums.Time
 import com.eatssu.design_system.component.DelayedLoadingIndicator
 import com.eatssu.design_system.component.EatSsuSnackbar
 import com.eatssu.design_system.component.EatSsuSnackbarType
+import com.eatssu.design_system.theme.Danger
 import com.eatssu.design_system.theme.EatssuTheme
 import com.eatssu.design_system.theme.Error
 import com.eatssu.design_system.theme.Gray200
@@ -99,7 +106,6 @@ import com.eatssu.design_system.theme.pretendardMedium
 import com.eatssu.design_system.theme.pretendardSemiBold
 import com.eatssu.design_system.theme.Primary
 import com.eatssu.design_system.theme.White
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
@@ -145,7 +151,6 @@ fun FavoriteRoute(
         onPartnershipClick = onPartnershipClick,
         onRemoveFavorite = viewModel::removeFavorite,
         onRemoveFavorites = viewModel::removeFavorites,
-        onRestoreFavorites = viewModel::restoreFavorites,
         onMenuSearchQueryChanged = viewModel::onMenuSearchQueryChanged,
         onMenuSearchFocusChanged = viewModel::onMenuSearchFocusChanged,
         onMenuSearchSubmit = viewModel::submitMenuSearch,
@@ -153,6 +158,12 @@ fun FavoriteRoute(
         onSearchFavoriteClick = viewModel::toggleMenuFavorite,
         onFavoriteMenuClick = viewModel::toggleFavoriteMenu,
         menuSnackbarEvent = menuSnackbarEvent,
+        onUndoSnackbar = {
+            val event = menuSnackbarEvent
+            menuSnackbarEvent = null
+            event?.removedMenu?.let(viewModel::restoreMenu)
+            event?.removedPartnerships?.let(viewModel::restoreFavorites)
+        },
         todayMenuState = todayState,
         onTodayToggleExpanded = viewModel::toggleTodayMenus,
         onTodayChangeMeal = viewModel::changeTodayMeal,
@@ -171,7 +182,6 @@ internal fun FavoriteScreen(
     onPartnershipClick: (PartnershipRestaurant) -> Unit,
     onRemoveFavorite: (Int) -> Unit = {},
     onRemoveFavorites: (Set<Int>) -> Unit = {},
-    onRestoreFavorites: (List<FavoritePartnershipItem>) -> Unit = {},
     onMenuSearchQueryChanged: (String) -> Unit = {},
     onMenuSearchFocusChanged: (Boolean) -> Unit = {},
     onMenuSearchSubmit: () -> Unit = {},
@@ -179,6 +189,7 @@ internal fun FavoriteScreen(
     onSearchFavoriteClick: (MenuFavoriteSearchResult) -> Unit = {},
     onFavoriteMenuClick: (FavoriteMenu) -> Unit = {},
     menuSnackbarEvent: FavoriteMenuSnackbarEvent? = null,
+    onUndoSnackbar: () -> Unit = {},
     todayMenuState: TodayMenuFavoriteState = TodayMenuFavoriteState(),
     onTodayToggleExpanded: () -> Unit = {},
     onTodayChangeMeal: (Restaurant, Time) -> Unit = { _, _ -> },
@@ -187,16 +198,26 @@ internal fun FavoriteScreen(
     onTodayRetry: () -> Unit = {},
 ) {
     var selectedPage by rememberSaveable { mutableStateOf(if (showPartnership) PARTNERSHIP_PAGE else MENU_PAGE) }
-    val scope = rememberCoroutineScope()
     var isEditMode by remember { mutableStateOf(false) }
     var selectedPartnershipIds by remember { mutableStateOf(setOf<Int>()) }
-    var lastDeletedPartnerships by remember {
-        mutableStateOf<List<FavoritePartnershipItem>>(
-            emptyList()
-        )
+    var bodyTopInRoot by remember { mutableFloatStateOf(0f) }
+    var searchBottomInRoot by remember { mutableFloatStateOf(0f) }
+    val isKeyboardVisible = WindowInsets.ime.getBottom(LocalDensity.current) > 0
+    val isShortSearchFeedback = menuSnackbarEvent?.messageRes == R.string.favorite_menu_search_too_short
+    val showFeedback = menuSnackbarEvent != null &&
+        (!isShortSearchFeedback || selectedPage == MENU_PAGE &&
+            (uiState as? UiState.Success)?.data?.isMenuSearchMode == true)
+    val searchAnchorProgress = animateFloatAsState(
+        targetValue = if (isShortSearchFeedback && isKeyboardVisible) 1f else 0f,
+        label = "shortSearchFeedbackAnchor",
+    )
+    val feedbackBottomGap = with(LocalDensity.current) { 20.dp.roundToPx() }
+    val feedbackAlignment = Alignment { size, space, _ ->
+        val bottomAnchor = (space.height - size.height - feedbackBottomGap).coerceAtLeast(0)
+        val searchAnchor = (searchBottomInRoot - bodyTopInRoot).coerceIn(0f, bottomAnchor.toFloat())
+        val top = bottomAnchor + (searchAnchor - bottomAnchor) * searchAnchorProgress.value
+        IntOffset((space.width - size.width) / 2, top.roundToInt())
     }
-    var showDeleteSnackbar by remember { mutableStateOf(false) }
-    var snackbarJob by remember { mutableStateOf<Job?>(null) }
 
     BackHandler(enabled = isEditMode) {
         isEditMode = false
@@ -250,7 +271,8 @@ internal fun FavoriteScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
-                .padding(bottom = dimensionResource(R.dimen.bottom_nav_height)),
+                .padding(bottom = dimensionResource(R.dimen.bottom_nav_height))
+                .onGloballyPositioned { bodyTopInRoot = it.positionInRoot().y },
         ) {
             Column(modifier = Modifier.fillMaxSize()) {
                 if (isEditMode) {
@@ -268,25 +290,14 @@ internal fun FavoriteScreen(
                             selectedPartnershipIds = if (isAllSelected) emptySet() else allIds
                         },
                         onDelete = {
-                            val deletedItems =
-                                (uiState as? UiState.Success)?.data?.partnerships?.filter { it.partnershipId in selectedPartnershipIds }
-                                    .orEmpty()
                             onRemoveFavorites(selectedPartnershipIds)
-                            if (deletedItems.isNotEmpty()) {
-                                lastDeletedPartnerships = deletedItems
-                                showDeleteSnackbar = true
-                                snackbarJob?.cancel()
-                                snackbarJob = scope.launch {
-                                    delay(3500)
-                                    showDeleteSnackbar = false
-                                }
-                            }
                             selectedPartnershipIds = emptySet()
                             isEditMode = false
                         },
                     )
                 } else {
                     MapStyleTabs(
+                        favoritesDesign = true,
                         labels = listOf(
                             stringResource(R.string.favorite_menu_tab),
                             stringResource(R.string.favorite_partnership_tab),
@@ -301,20 +312,7 @@ internal fun FavoriteScreen(
                                 uiState = uiState,
                                 onStoreTypeSelected = onStoreTypeSelected,
                                 onPartnershipClick = onPartnershipClick,
-                                onRemoveFavorite = { id ->
-                                    val deletedItem =
-                                        (uiState as? UiState.Success)?.data?.partnerships?.find { it.partnershipId == id }
-                                    onRemoveFavorite(id)
-                                    if (deletedItem != null) {
-                                        lastDeletedPartnerships = listOf(deletedItem)
-                                        showDeleteSnackbar = true
-                                        snackbarJob?.cancel()
-                                        snackbarJob = scope.launch {
-                                            delay(3500)
-                                            showDeleteSnackbar = false
-                                        }
-                                    }
-                                },
+                                onRemoveFavorite = onRemoveFavorite,
                                 onEditClick = {
                                     isEditMode = true
                                     selectedPartnershipIds = emptySet()
@@ -327,6 +325,7 @@ internal fun FavoriteScreen(
                                 onSearchFocusChanged = onMenuSearchFocusChanged,
                                 onSearchSubmit = onMenuSearchSubmit,
                                 onSearchExit = onMenuSearchExit,
+                                onSearchFieldBottomChanged = { searchBottomInRoot = it },
                                 onSearchFavoriteClick = onSearchFavoriteClick,
                                 onFavoriteMenuClick = onFavoriteMenuClick,
                                 todayMenuState = todayMenuState,
@@ -341,49 +340,38 @@ internal fun FavoriteScreen(
                 }
             }
 
-            AnimatedVisibility(
-                visible = showDeleteSnackbar,
-                enter = fadeIn() + slideInVertically { it / 2 },
-                exit = fadeOut() + slideOutVertically { it / 2 },
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .padding(bottom = 8.dp),
-            ) {
-                EatSsuSnackbar(
-                    message = stringResource(R.string.favorite_deleted_snackbar),
-                    actionLabel = stringResource(R.string.favorite_undo),
-                    onActionClick = {
-                        snackbarJob?.cancel()
-                        showDeleteSnackbar = false
-                        onRestoreFavorites(lastDeletedPartnerships)
-                        lastDeletedPartnerships = emptyList()
-                    },
-                    type = EatSsuSnackbarType.Success,
-                )
-            }
-
-            AnimatedVisibility(
-                visible = menuSnackbarEvent != null,
-                enter = fadeIn() + slideInVertically { it / 2 },
-                exit = fadeOut() + slideOutVertically { it / 2 },
-                modifier = Modifier
-                    .imePadding()
-                    .align(Alignment.BottomCenter)
-                    .padding(horizontal = 8.dp)
-                    .padding(bottom = 6.dp),
-            ) {
-                menuSnackbarEvent?.let { event ->
-                    EatSsuSnackbar(
-                        message = stringResource(event.messageRes),
-                        modifier = Modifier.fillMaxWidth(),
-                        messageStyle = EatssuTheme.typography.body2,
-                        maxLines = 1,
-                        type = if (event.isError) {
-                            EatSsuSnackbarType.Danger
-                        } else {
-                            EatSsuSnackbarType.Success
-                        },
-                    )
+            Box(Modifier.matchParentSize().imePadding()) {
+                AnimatedVisibility(
+                    visible = showFeedback,
+                    enter = fadeIn() + slideInVertically { it / 2 },
+                    exit = fadeOut() + slideOutVertically { it / 2 },
+                    modifier = Modifier
+                        .align(feedbackAlignment)
+                        .padding(horizontal = 24.dp),
+                ) {
+                    menuSnackbarEvent?.let { event ->
+                        EatSsuSnackbar(
+                            message = stringResource(event.messageRes),
+                            modifier = Modifier.fillMaxWidth(),
+                            messageStyle = EatssuTheme.typography.body2,
+                            maxLines = 1,
+                            compact = true,
+                            actionLabel = if (event.removedMenu != null || event.removedPartnerships.isNotEmpty()) {
+                                stringResource(R.string.favorite_undo)
+                            } else null,
+                            onActionClick = onUndoSnackbar,
+                            actionStyle = EatssuTheme.typography.button2.copy(
+                                fontFamily = pretendardSemiBold,
+                                fontSize = if (event.removedMenu != null) 12.sp else 14.sp,
+                                lineHeight = if (event.removedMenu != null) 18.sp else 20.sp,
+                            ),
+                            type = if (event.isError) {
+                                EatSsuSnackbarType.Danger
+                            } else {
+                                EatSsuSnackbarType.Success
+                            },
+                        )
+                    }
                 }
             }
         }
@@ -415,6 +403,7 @@ private fun FavoriteEditContent(
                         isAllSelected = isAllSelected,
                         onToggleSelectAll = { onToggleSelectAll(allIds, isAllSelected) },
                     )
+                    HorizontalDivider(color = Gray200, thickness = 2.dp)
 
                     LazyColumn(
                         modifier = Modifier
@@ -424,13 +413,19 @@ private fun FavoriteEditContent(
                         itemsIndexed(
                             items = partnerships,
                             key = { index, item -> "${item.partnershipId}_$index" },
-                        ) { _, item ->
+                        ) { index, item ->
                             val isSelected = item.partnershipId in selectedPartnershipIds
                             FavoriteEditRow(
                                 item = item,
                                 isSelected = isSelected,
                                 onToggle = { onToggleSelect(item.partnershipId) },
                             )
+                            if (index < partnerships.lastIndex) {
+                                HorizontalDivider(
+                                    modifier = Modifier.padding(horizontal = 24.dp),
+                                    color = Gray200,
+                                )
+                            }
                         }
                     }
 
@@ -439,9 +434,9 @@ private fun FavoriteEditContent(
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 20.dp, vertical = 16.dp)
-                            .height(56.dp)
-                            .clip(RoundedCornerShape(12.dp))
+                            .padding(horizontal = 24.dp, vertical = 16.dp)
+                            .height(52.dp)
+                            .clip(RoundedCornerShape(8.dp))
                             .background(if (isEnabled) Error else Gray200)
                             .clickable(enabled = isEnabled, onClick = onDelete),
                         contentAlignment = Alignment.Center,
@@ -452,7 +447,7 @@ private fun FavoriteEditContent(
                             } else {
                                 stringResource(R.string.favorite_delete)
                             },
-                            style = EatssuTheme.typography.button1,
+                            style = EatssuTheme.typography.button1.copy(fontFamily = pretendardSemiBold),
                             color = if (isEnabled) White else Gray400,
                         )
                     }
@@ -471,7 +466,7 @@ private fun FavoriteSelectAllRow(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onToggleSelectAll)
-            .padding(horizontal = 24.dp, vertical = 14.dp),
+            .padding(start = 32.dp, end = 24.dp, top = 8.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         CircularCheckbox(
@@ -481,7 +476,7 @@ private fun FavoriteSelectAllRow(
         Spacer(modifier = Modifier.width(12.dp))
         Text(
             text = stringResource(R.string.favorite_select_all),
-            style = EatssuTheme.typography.h2,
+            style = EatssuTheme.typography.subtitle2.copy(lineHeight = 24.sp),
             color = Color.Black,
         )
     }
@@ -497,7 +492,7 @@ private fun FavoriteEditRow(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onToggle)
-            .padding(horizontal = 24.dp, vertical = 18.dp),
+            .padding(horizontal = 24.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         CircularCheckbox(
@@ -505,13 +500,13 @@ private fun FavoriteEditRow(
             onCheckedChange = onToggle,
         )
 
-        Spacer(modifier = Modifier.width(16.dp))
+        Spacer(modifier = Modifier.width(12.dp))
 
         Column(modifier = Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     text = item.storeName,
-                    style = EatssuTheme.typography.h2,
+                    style = EatssuTheme.typography.subtitle1,
                     color = Color.Black,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -519,7 +514,7 @@ private fun FavoriteEditRow(
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
                     text = item.storeType.value,
-                    style = EatssuTheme.typography.body3,
+                    style = EatssuTheme.typography.caption2.copy(fontFamily = pretendardMedium),
                     color = Gray600,
                 )
             }
@@ -635,12 +630,18 @@ private fun FavoritePartnershipContent(
                     itemsIndexed(
                         items = uiState.data.filteredPartnerships,
                         key = { index, item -> "${item.partnershipId}_$index" },
-                    ) { _, item ->
+                    ) { index, item ->
                         FavoriteSwipeToDismissItem(
                             item = item,
                             onClick = { item.detail?.let(onPartnershipClick) },
                             onRemoveFavorite = onRemoveFavorite,
                         )
+                        if (index < uiState.data.filteredPartnerships.lastIndex) {
+                            HorizontalDivider(
+                                modifier = Modifier.padding(horizontal = 24.dp),
+                                color = Gray200,
+                            )
+                        }
                     }
                 }
             }
@@ -708,9 +709,9 @@ private fun FavoriteSwipeToDismissItem(
         ) {
             Box(
                 modifier = Modifier
-                    .size(40.dp)
+                    .size(36.dp)
                     .clip(CircleShape)
-                    .background(Color(0xFFE53935))
+                    .background(Danger)
                     .clickable {
                         scope.launch { offsetX.animateTo(0f) }
                         onRemoveFavorite(item.partnershipId)
@@ -718,10 +719,10 @@ private fun FavoriteSwipeToDismissItem(
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
-                    painter = painterResource(R.drawable.ic_remove),
+                    painter = painterResource(R.drawable.ic_favorite_swipe_delete),
                     contentDescription = stringResource(R.string.button_delete),
-                    tint = Color.White,
-                    modifier = Modifier.size(22.dp),
+                    tint = Color.Unspecified,
+                    modifier = Modifier.size(24.dp),
                 )
             }
         }
@@ -777,23 +778,23 @@ private fun FavoritePartnershipRow(
             .fillMaxWidth()
             .background(Color.White)
             .clickable(onClick = onClick)
-            .padding(horizontal = 24.dp, vertical = 18.dp),
+            .padding(horizontal = 24.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
             modifier = Modifier
-                .size(46.dp)
+                .size(36.dp)
                 .background(Primary, CircleShape),
             contentAlignment = Alignment.Center,
         ) {
             Image(
                 painter = painterResource(item.storeType.iconRes),
                 contentDescription = null,
-                modifier = Modifier.size(28.dp),
+                modifier = Modifier.size(24.dp),
             )
         }
 
-        Spacer(modifier = Modifier.width(14.dp))
+        Spacer(modifier = Modifier.width(12.dp))
 
         Column(modifier = Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -807,7 +808,7 @@ private fun FavoritePartnershipRow(
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
                     text = item.storeType.value,
-                    style = EatssuTheme.typography.caption2,
+                    style = EatssuTheme.typography.caption2.copy(fontFamily = pretendardMedium),
                     color = Gray600,
                 )
             }

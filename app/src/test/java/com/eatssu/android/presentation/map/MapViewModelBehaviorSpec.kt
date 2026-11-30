@@ -654,6 +654,18 @@ class MapViewModelBehaviorSpec : AppBehaviorSpec({
                         state.restaurantPartnershipInfo?.partnershipLikeCount shouldBe 4
                     }
                     coVerify(exactly = 1) { partnershipRepository.likePartnership(7, false) }
+                    viewModel.favoriteFeedback.value?.isError shouldBe false
+                    coEvery { partnershipRepository.likePartnership(7, true) } returns ApiResult.Success(Unit)
+                    viewModel.likePartnership(7)
+                    eventually(2.seconds) {
+                        viewModel.favoriteFeedback.value?.undoPartnershipId shouldBe 7
+                    }
+                    viewModel.undoFavorite()
+                    eventually(2.seconds) {
+                        (viewModel.uiState.value as UiState.Success).data
+                            .restaurantPartnershipInfo?.likedByUser shouldBe true
+                    }
+                    coVerify(exactly = 2) { partnershipRepository.likePartnership(7, false) }
                 }
             }
         }
@@ -691,6 +703,7 @@ class MapViewModelBehaviorSpec : AppBehaviorSpec({
                     viewModel.likePartnership(1)
 
                     eventually(2.seconds) {
+                        viewModel.favoriteFeedback.value?.isError shouldBe true
                         (viewModel.uiState.value as UiState.Success).data.partnerships shouldBe listOf(
                             partnership
                         )

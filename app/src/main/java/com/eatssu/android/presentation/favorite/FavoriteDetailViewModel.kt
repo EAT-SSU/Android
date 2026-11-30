@@ -6,6 +6,7 @@ import com.eatssu.android.data.model.ApiResult
 import com.eatssu.android.domain.model.PartnershipRestaurant
 import com.eatssu.android.domain.repository.PartnershipRepository
 import com.eatssu.common.UiState
+import com.eatssu.android.presentation.map.PartnershipFavoriteFeedback
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -20,10 +21,26 @@ class FavoriteDetailViewModel @Inject constructor(
 
     private val _uiState = MutableStateFlow<UiState<PartnershipRestaurant>>(UiState.Init)
     val uiState: StateFlow<UiState<PartnershipRestaurant>> = _uiState.asStateFlow()
+    private val _favoriteFeedback = MutableStateFlow<PartnershipFavoriteFeedback?>(null)
+    val favoriteFeedback: StateFlow<PartnershipFavoriteFeedback?> = _favoriteFeedback.asStateFlow()
+    private var isChangingFavorite = false
+
+    fun dismissFavoriteFeedback(eventId: Long) {
+        if (_favoriteFeedback.value?.eventId == eventId) _favoriteFeedback.value = null
+    }
+
+    fun undoFavorite() {
+        val feedback = _favoriteFeedback.value ?: return
+        val current = (_uiState.value as? UiState.Success)?.data ?: return
+        if (feedback.undoPartnershipId != current.id || current.likedByUser) return
+        _favoriteFeedback.value = null
+        toggleLike()
+    }
 
     fun showPartnership(partnership: PartnershipRestaurant) {
         // 찜 목록에서 받은 데이터를 재사용해 상세 진입 시 서버를 다시 조회하지 않는다.
         _uiState.value = UiState.Success(partnership)
+        _favoriteFeedback.value = null
     }
 
     fun loadPartnership(partnershipId: Int) {
@@ -39,18 +56,27 @@ class FavoriteDetailViewModel @Inject constructor(
 
     fun toggleLike() {
         val current = (_uiState.value as? UiState.Success)?.data ?: return
-
+        if (isChangingFavorite) return
+        isChangingFavorite = true
         viewModelScope.launch {
-            val result = partnershipRepository.likePartnership(current.id, current.likedByUser)
-            if (result is ApiResult.Success) {
-                _uiState.value = UiState.Success(
-                    current.copy(
-                        likedByUser = !current.likedByUser,
-                        partnershipLikeCount = (
+            try {
+                val result = partnershipRepository.likePartnership(current.id, current.likedByUser)
+                if ((_uiState.value as? UiState.Success)?.data?.id != current.id) return@launch
+                if (result is ApiResult.Success) {
+                    _uiState.value = UiState.Success(
+                        current.copy(
+                            likedByUser = !current.likedByUser,
+                            partnershipLikeCount = (
                                 current.partnershipLikeCount + if (current.likedByUser) -1 else 1
                                 ).coerceAtLeast(0),
-                    ),
-                )
+                        ),
+                    )
+                    _favoriteFeedback.value = PartnershipFavoriteFeedback.success(current.id, current.likedByUser)
+                } else {
+                    _favoriteFeedback.value = PartnershipFavoriteFeedback.failure()
+                }
+            } finally {
+                isChangingFavorite = false
             }
         }
     }
