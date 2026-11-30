@@ -246,27 +246,29 @@ fun MapRestaurantBottomSheet(
                 }
             }
 
-            MapLinkButtons(
-                onKakaoMapClick = onKakaoMapClick,
-                onNaverMapClick = onNaverMapClick,
-                rowHeight = 48.dp,
-            )
+                // The feedback occupies its own footer space so the benefits remain scrollable and visible.
+                favoriteFeedback?.let { feedback ->
+                    EatSsuSnackbar(
+                        message = stringResource(feedback.messageRes),
+                        modifier = Modifier
+                            .padding(horizontal = 24.dp)
+                            .fillMaxWidth(),
+                        actionLabel = if (feedback.undoPartnershipId != null) {
+                            stringResource(R.string.favorite_undo)
+                        } else null,
+                        onActionClick = onUndoFavorite,
+                        type = if (feedback.isError) EatSsuSnackbarType.Danger else EatSsuSnackbarType.Success,
+                        messageStyle = EatssuTheme.typography.body2,
+                        actionStyle = EatssuTheme.typography.button2.copy(fontFamily = pretendardSemiBold),
+                        compact = true,
+                    )
+                    Spacer(Modifier.height(12.dp))
+                }
 
-            }
-            favoriteFeedback?.let { feedback ->
-                EatSsuSnackbar(
-                    message = stringResource(feedback.messageRes),
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .padding(horizontal = 24.dp)
-                        .padding(bottom = 88.dp)
-                        .fillMaxWidth(),
-                    actionLabel = if (feedback.undoPartnershipId != null) stringResource(R.string.favorite_undo) else null,
-                    onActionClick = onUndoFavorite,
-                    type = if (feedback.isError) EatSsuSnackbarType.Danger else EatSsuSnackbarType.Success,
-                    messageStyle = EatssuTheme.typography.body2,
-                    actionStyle = EatssuTheme.typography.button2.copy(fontFamily = pretendardSemiBold),
-                    compact = true,
+                MapLinkButtons(
+                    onKakaoMapClick = onKakaoMapClick,
+                    onNaverMapClick = onNaverMapClick,
+                    rowHeight = 48.dp,
                 )
             }
         }
