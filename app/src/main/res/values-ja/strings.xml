@@ -427,4 +427,14 @@
     <string name="favorite_remove_partnership">提携店をお気に入りから削除</string>
     <string name="notification_sync_error">通知を同期できませんでした。タップして再試行してください。</string>
     <string name="notification_read_error">既読状態を保存できませんでした。しばらくしてから再試行してください。</string>
+    <string name="favorite_menu_search_too_short">2文字以上入力してください。</string>
+    <string name="favorite_partnership_added_snackbar">お気に入りの提携に追加しました。</string>
+    <string name="review_today_menu_favorite">今日のメニューをお気に入りに追加！</string>
+    <string name="notification_title">通知</string>
+    <string name="notification_empty_title">新しい通知はありません</string>
+    <string name="notification_empty_description">お気に入りのメニューが出たらお知らせします！</string>
+    <string name="notification_mark_all_read">すべて既読</string>
+    <string name="notification_retention">過去7日間の通知を確認できます</string>
+    <string name="notification_hours_ago">%1$d時間前</string>
+    <string name="notification_date">%1$d月%2$d日</string>
 </resources>

@@ -9,6 +9,7 @@ import io.kotest.matchers.shouldBe
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.mockk
+import kotlinx.coroutines.CompletableDeferred
 
 class FavoriteDetailViewModelBehaviorSpec : AppBehaviorSpec({
 
@@ -29,6 +30,35 @@ class FavoriteDetailViewModelBehaviorSpec : AppBehaviorSpec({
                 state.partnershipLikeCount shouldBe 2
                 coVerify(exactly = 1) { repository.likePartnership(7, true) }
             }
+        }
+    }
+
+    given("찜 상세의 저장 상태와 삭제 취소") {
+        then("찜한 항목으로 진입하고 삭제 후 취소하면 서버에도 복원한다") {
+            val repository = mockk<PartnershipRepository>()
+            coEvery { repository.likePartnership(7, true) } returns ApiResult.Success(Unit)
+            coEvery { repository.likePartnership(7, false) } returns ApiResult.Success(Unit)
+            val vm = FavoriteDetailViewModel(repository)
+            vm.showPartnership(samplePartnershipRestaurant(id = 7))
+            (vm.uiState.value as UiState.Success).data.likedByUser shouldBe true
+            vm.toggleLike()
+            vm.favoriteFeedback.value?.undoPartnershipId shouldBe 7
+            vm.undoFavorite()
+            (vm.uiState.value as UiState.Success).data.likedByUser shouldBe true
+            coVerify(exactly = 1) { repository.likePartnership(7, false) }
+        }
+        then("중복 클릭은 하나만 요청하고 실패하면 하트를 유지한다") {
+            val repository = mockk<PartnershipRepository>()
+            val pending = CompletableDeferred<ApiResult<Unit>>()
+            coEvery { repository.likePartnership(7, true) } coAnswers { pending.await() }
+            val vm = FavoriteDetailViewModel(repository)
+            vm.showPartnership(samplePartnershipRestaurant(id = 7))
+            vm.toggleLike()
+            vm.toggleLike()
+            coVerify(exactly = 1) { repository.likePartnership(7, true) }
+            pending.complete(ApiResult.Failure(500, "failed"))
+            (vm.uiState.value as UiState.Success).data.likedByUser shouldBe true
+            vm.favoriteFeedback.value?.isError shouldBe true
         }
     }
 })

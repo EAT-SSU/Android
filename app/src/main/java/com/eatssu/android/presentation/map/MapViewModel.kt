@@ -75,6 +75,22 @@ class MapViewModel @Inject constructor(
     private val _uiEvent = MutableSharedFlow<UiEvent>()
     val uiEvent: SharedFlow<UiEvent> = _uiEvent
 
+    private val _favoriteFeedback = MutableStateFlow<PartnershipFavoriteFeedback?>(null)
+    val favoriteFeedback: StateFlow<PartnershipFavoriteFeedback?> = _favoriteFeedback.asStateFlow()
+    private val pendingFavoriteIds = mutableSetOf<Int>()
+
+    fun dismissFavoriteFeedback(eventId: Long) {
+        if (_favoriteFeedback.value?.eventId == eventId) _favoriteFeedback.value = null
+    }
+
+    fun undoFavorite() {
+        val feedback = _favoriteFeedback.value ?: return
+        val id = feedback.undoPartnershipId ?: return
+        _favoriteFeedback.value = null
+        val state = (_uiState.value as? UiState.Success)?.data ?: return
+        if (state.partnershipLikeStatus(id) == false) likePartnership(id)
+    }
+
     private val _departmentId = MutableStateFlow<Long>(-1)
     val departmentId: StateFlow<Long> = _departmentId.asStateFlow()
 
@@ -192,6 +208,7 @@ class MapViewModel @Inject constructor(
     }
 
     fun selectPartnershipByStoreName(storeName: String, partnershipId: Int? = null) {
+        _favoriteFeedback.value = null
         val current = uiState.value
         if (current !is UiState.Success) return
         val data = current.data
@@ -224,6 +241,7 @@ class MapViewModel @Inject constructor(
     }
 
     fun clearSelectedPartnership() {
+        _favoriteFeedback.value = null
         val current = uiState.value
         if (current !is UiState.Success) return
 
@@ -237,19 +255,28 @@ class MapViewModel @Inject constructor(
     }
 
     fun likePartnership(id: Int) {
+        if (!pendingFavoriteIds.add(id)) return
         viewModelScope.launch {
-            val current = _uiState.value as? UiState.Success ?: return@launch
-            val wasLiked = current.data.partnershipLikeStatus(id) ?: return@launch
+            try {
+                val current = _uiState.value as? UiState.Success ?: return@launch
+                val wasLiked = current.data.partnershipLikeStatus(id) ?: return@launch
 
-            // 찜 상태는 즉시 화면에 반영하고, 서버 요청이 실패한 경우에만 원래 상태로 되돌린다.
-            _uiState.value = UiState.Success(current.data.togglePartnershipLike(id))
-
-            val result = partnershipRepository.likePartnership(id, wasLiked)
-            if (result is ApiResult.Success) return@launch
-
-            val latest = _uiState.value as? UiState.Success ?: return@launch
-            if (latest.data.partnershipLikeStatus(id) == !wasLiked) {
-                _uiState.value = UiState.Success(latest.data.togglePartnershipLike(id))
+                // Keep marker identity stable; update only the selected favorite state.
+                _uiState.value = UiState.Success(current.data.togglePartnershipLike(id))
+                val result = partnershipRepository.likePartnership(id, wasLiked)
+                val latest = _uiState.value as? UiState.Success ?: return@launch
+                if (result !is ApiResult.Success && latest.data.partnershipLikeStatus(id) == !wasLiked) {
+                    _uiState.value = UiState.Success(latest.data.togglePartnershipLike(id))
+                }
+                // A delayed response must not show another store's undo action in a new sheet.
+                val selectedId = latest.data.restaurantPartnershipInfo?.id
+                if (selectedId == null || selectedId == id) {
+                    _favoriteFeedback.value = if (result is ApiResult.Success) {
+                        PartnershipFavoriteFeedback.success(id, wasLiked)
+                    } else PartnershipFavoriteFeedback.failure()
+                }
+            } finally {
+                pendingFavoriteIds.remove(id)
             }
         }
     }

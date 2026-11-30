@@ -20,6 +20,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.Dp
 import com.eatssu.android.R
 import com.eatssu.design_system.theme.EatssuTheme
 import com.eatssu.design_system.theme.Gray200
@@ -31,6 +32,7 @@ internal fun MapLinkButtons(
     onKakaoMapClick: () -> Unit,
     onNaverMapClick: () -> Unit,
     modifier: Modifier = Modifier,
+    rowHeight: Dp = 64.dp,
 ) {
     Box(
         modifier = modifier
@@ -42,7 +44,7 @@ internal fun MapLinkButtons(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .height(64.dp)
+            .height(rowHeight)
             .padding(horizontal = 24.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

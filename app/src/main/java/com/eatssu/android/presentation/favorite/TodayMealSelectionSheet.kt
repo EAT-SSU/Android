@@ -31,6 +31,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.eatssu.android.R
 import com.eatssu.common.enums.Restaurant
 import com.eatssu.common.enums.Time
@@ -41,6 +42,7 @@ import com.eatssu.design_system.theme.Gray300
 import com.eatssu.design_system.theme.Gray400
 import com.eatssu.design_system.theme.Primary
 import com.eatssu.design_system.theme.White
+import com.eatssu.design_system.theme.pretendardSemiBold
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -85,7 +87,7 @@ internal fun TodayMealSelectionSheet(
             Spacer(Modifier.height(20.dp))
             Text(
                 stringResource(R.string.today_favorite_restaurant_title),
-                style = EatssuTheme.typography.subtitle2,
+                style = EatssuTheme.typography.subtitle2.copy(lineHeight = 24.sp),
                 color = Black
             )
             Spacer(Modifier.height(10.dp))
@@ -109,7 +111,7 @@ internal fun TodayMealSelectionSheet(
             Spacer(Modifier.height(12.dp))
             Text(
                 stringResource(R.string.today_favorite_time_title),
-                style = EatssuTheme.typography.subtitle2,
+                style = EatssuTheme.typography.subtitle2.copy(lineHeight = 24.sp),
                 color = Black
             )
             Spacer(Modifier.height(10.dp))
@@ -124,6 +126,8 @@ internal fun TodayMealSelectionSheet(
             Spacer(Modifier.height(50.dp))
             EatSsuButton(
                 text = stringResource(R.string.today_favorite_apply),
+                shape = RoundedCornerShape(10.dp),
+                textStyle = EatssuTheme.typography.button1.copy(fontFamily = pretendardSemiBold),
                 enabled = isTodayMealAvailable(selectedRestaurant, selectedTime),
                 onClick = {
                     val chosenRestaurant = selectedRestaurant

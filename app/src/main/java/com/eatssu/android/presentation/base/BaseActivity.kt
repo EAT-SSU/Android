@@ -80,6 +80,8 @@ abstract class BaseActivity<B : ViewBinding>(
 
     }
 
+    protected open val dispatchContentInsets: Boolean = false
+
     private fun setContainerInset() {
         // Toolbar: topInset만 적용
         val toolbar = findViewById<Toolbar>(R.id.toolbar)
@@ -104,8 +106,12 @@ abstract class BaseActivity<B : ViewBinding>(
                 /* bottom = */ systemInsets.bottom
             )
 
-            // 소비된 인셋을 반환하여 자식 뷰가 다시 받지 않도록 함
-            WindowInsetsCompat.CONSUMED
+            // Forward remaining insets (such as the IME) without applying system bar padding twice.
+            if (dispatchContentInsets) {
+                insets.inset(systemInsets.left, systemInsets.top, systemInsets.right, systemInsets.bottom)
+            } else {
+                WindowInsetsCompat.CONSUMED
+            }
         }
     }
 

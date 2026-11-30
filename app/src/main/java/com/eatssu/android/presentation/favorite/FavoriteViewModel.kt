@@ -76,6 +76,8 @@ data class FavoriteState(
 data class FavoriteMenuSnackbarEvent(
     @StringRes val messageRes: Int,
     val isError: Boolean,
+    val removedMenu: FavoriteMenu? = null,
+    val removedPartnerships: List<FavoritePartnershipItem> = emptyList(),
 )
 
 @HiltViewModel
@@ -339,7 +341,12 @@ class FavoriteViewModel @Inject constructor(
     fun submitMenuSearch() {
         val current = (_uiState.value as? UiState.Success)?.data ?: return
         val keyword = current.normalizedMenuSearchQuery
-        if (keyword.length < MENU_SEARCH_MIN_LENGTH) return
+        if (keyword.length < MENU_SEARCH_MIN_LENGTH) {
+            if (keyword.isNotEmpty()) {
+                showMenuSnackbar(R.string.favorite_menu_search_too_short, isError = true)
+            }
+            return
+        }
         if (current.menuSearchLoadState == MenuFavoriteLoadState.Loading &&
             current.submittedMenuSearchQuery == keyword
         ) return
@@ -424,6 +431,9 @@ class FavoriteViewModel @Inject constructor(
                             R.string.favorite_menu_added_snackbar
                         },
                         isError = false,
+                        removedMenu = if (item.isFavorite) {
+                            FavoriteMenu(item.menuId, item.menuName, item.restaurant, false)
+                        } else null,
                     )
                 } else {
                     showMenuSnackbar(R.string.favorite_menu_action_error, isError = true)
@@ -469,6 +479,7 @@ class FavoriteViewModel @Inject constructor(
                             if (isFavorite) R.string.favorite_menu_deleted_snackbar
                             else R.string.favorite_menu_added_snackbar,
                             isError = false,
+                            removedMenu = item.takeIf { isFavorite },
                         )
                     }
 
@@ -485,63 +496,88 @@ class FavoriteViewModel @Inject constructor(
     }
 
     fun removeFavorite(partnershipId: Int) {
-        viewModelScope.launch {
-            val result = partnershipRepository.likePartnership(partnershipId, wasLiked = true)
-            if (result is ApiResult.Success) {
-                updateState { state ->
-                    state.copy(
-                        partnerships = state.partnerships.filterNot {
-                            it.partnershipId == partnershipId
-                        },
-                    )
-                }
-            }
-        }
+        removeFavorites(setOf(partnershipId))
     }
 
     fun removeFavorites(partnershipIds: Set<Int>) {
         if (partnershipIds.isEmpty()) return
-
+        val items = (_uiState.value as? UiState.Success)?.data?.partnerships
+            ?.filter { it.partnershipId in partnershipIds }.orEmpty()
+        val targets = items.filter { pendingPartnershipActions.add(it.partnershipId) }
+        if (targets.isEmpty()) return
         viewModelScope.launch {
-            val jobs = partnershipIds.map { id ->
-                async {
-                    val result = partnershipRepository.likePartnership(id, wasLiked = true)
-                    if (result is ApiResult.Success) id else null
-                }
-            }
-            val successfulIds = jobs.awaitAll().filterNotNull().toSet()
-            if (successfulIds.isNotEmpty()) {
-                updateState { state ->
-                    state.copy(
-                        partnerships = state.partnerships.filterNot {
-                            it.partnershipId in successfulIds
-                        },
+            try {
+                val successfulItems = targets.map { item ->
+                    async {
+                        val result = partnershipRepository.likePartnership(item.partnershipId, wasLiked = true)
+                        if (result is ApiResult.Success) item else null
+                    }
+                }.awaitAll().filterNotNull()
+                val successfulIds = successfulItems.map { it.partnershipId }.toSet()
+                if (successfulItems.isNotEmpty()) {
+                    updateState { state ->
+                        state.copy(partnerships = state.partnerships.filterNot { it.partnershipId in successfulIds })
+                    }
+                    showMenuSnackbar(
+                        R.string.favorite_deleted_snackbar, isError = false,
+                        removedPartnerships = successfulItems,
                     )
+                } else {
+                    showMenuSnackbar(R.string.favorite_menu_action_error, true)
                 }
+            } finally {
+                targets.forEach { pendingPartnershipActions.remove(it.partnershipId) }
             }
         }
     }
 
     fun restoreFavorites(items: List<FavoritePartnershipItem>) {
-        if (items.isEmpty()) return
+        val targets = items.filter { pendingPartnershipActions.add(it.partnershipId) }
+        if (targets.isEmpty()) return
 
         viewModelScope.launch {
-            val jobs = items.map { item ->
-                async {
-                    val result = partnershipRepository.likePartnership(
-                        item.partnershipId,
-                        wasLiked = false,
-                    )
-                    if (result is ApiResult.Success) item else null
+            try {
+                val restoredItems = targets.map { item ->
+                    async {
+                        val result = partnershipRepository.likePartnership(item.partnershipId, wasLiked = false)
+                        if (result is ApiResult.Success) item else null
+                    }
+                }.awaitAll().filterNotNull()
+                if (restoredItems.isNotEmpty()) {
+                    updateState { state ->
+                        val existingIds = state.partnerships.map { it.partnershipId }.toSet()
+                        val newlyAdded = restoredItems.filterNot { it.partnershipId in existingIds }
+                        state.copy(partnerships = newlyAdded + state.partnerships)
+                    }
                 }
+                if (restoredItems.size != targets.size) showMenuSnackbar(R.string.favorite_menu_action_error, true)
+            } finally {
+                targets.forEach { pendingPartnershipActions.remove(it.partnershipId) }
             }
-            val restoredItems = jobs.awaitAll().filterNotNull()
-            if (restoredItems.isNotEmpty()) {
-                updateState { state ->
-                    val existingIds = state.partnerships.map { it.partnershipId }.toSet()
-                    val newlyAdded = restoredItems.filterNot { it.partnershipId in existingIds }
-                    state.copy(partnerships = newlyAdded + state.partnerships)
-                }
+        }
+    }
+
+    private val pendingPartnershipActions = mutableSetOf<Int>()
+
+    fun restoreMenu(item: FavoriteMenu) {
+        if (!pendingMenuActions.add(item.menuId)) return
+        viewModelScope.launch {
+            try {
+                if (menuFavoriteRepository.addFavoriteMenu(item.menuId) is ApiResult.Success) {
+                    updateState { state ->
+                        state.copy(
+                            favoriteMenus = if (state.favoriteMenus.any { it.menuId == item.menuId }) {
+                                state.favoriteMenus
+                            } else listOf(item) + state.favoriteMenus,
+                            menuSearchResults = state.menuSearchResults.map {
+                                if (it.menuId == item.menuId) it.copy(isFavorite = true) else it
+                            },
+                            unfavoritedMenuIds = state.unfavoritedMenuIds - item.menuId,
+                        )
+                    }
+                } else showMenuSnackbar(R.string.favorite_menu_action_error, true)
+            } finally {
+                pendingMenuActions.remove(item.menuId)
             }
         }
     }
@@ -556,11 +592,18 @@ class FavoriteViewModel @Inject constructor(
         }
     }
 
-    private fun showMenuSnackbar(@StringRes messageRes: Int, isError: Boolean) {
+    private fun showMenuSnackbar(
+        @StringRes messageRes: Int,
+        isError: Boolean,
+        removedMenu: FavoriteMenu? = null,
+        removedPartnerships: List<FavoritePartnershipItem> = emptyList(),
+    ) {
         _menuSnackbarEvents.tryEmit(
             FavoriteMenuSnackbarEvent(
                 messageRes = messageRes,
                 isError = isError,
+                removedMenu = removedMenu,
+                removedPartnerships = removedPartnerships,
             ),
         )
     }

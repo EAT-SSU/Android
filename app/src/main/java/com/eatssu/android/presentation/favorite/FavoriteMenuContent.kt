@@ -7,13 +7,18 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -28,6 +33,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -36,12 +42,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -65,10 +76,12 @@ import com.eatssu.design_system.theme.Error
 import com.eatssu.design_system.theme.Gray100
 import com.eatssu.design_system.theme.Gray200
 import com.eatssu.design_system.theme.Gray400
-import com.eatssu.design_system.theme.Gray500
 import com.eatssu.design_system.theme.Gray600
 import com.eatssu.design_system.theme.Gray700
 import com.eatssu.design_system.theme.pretendardBold
+import com.eatssu.design_system.theme.pretendardMedium
+import com.eatssu.design_system.theme.pretendardRegular
+import com.eatssu.design_system.theme.pretendardSemiBold
 
 @Composable
 internal fun FavoriteMenuContent(
@@ -85,15 +98,19 @@ internal fun FavoriteMenuContent(
     onSearchFocusChanged: (Boolean) -> Unit = {},
     onSearchSubmit: () -> Unit = {},
     onSearchExit: () -> Unit = {},
+    onSearchFieldBottomChanged: (Float) -> Unit = {},
 ) {
     val focusManager = LocalFocusManager.current
     val keyboard = LocalSoftwareKeyboardController.current
+    val isKeyboardVisible = WindowInsets.ime.getBottom(LocalDensity.current) > 0
     val exitSearch = {
         focusManager.clearFocus(force = true)
         keyboard?.hide()
         onSearchExit()
     }
-    BackHandler(enabled = (uiState as? UiState.Success)?.data?.isMenuSearchMode == true) { exitSearch() }
+    BackHandler(
+        enabled = !isKeyboardVisible && (uiState as? UiState.Success)?.data?.isMenuSearchMode == true,
+    ) { exitSearch() }
     var showMealSelection by rememberSaveable { mutableStateOf(false) }
     if (showMealSelection) {
         TodayMealSelectionSheet(
@@ -122,14 +139,22 @@ internal fun FavoriteMenuContent(
                     onSubmit = onSearchSubmit,
                     onExit = exitSearch,
                     modifier = Modifier
+                        .onGloballyPositioned { coordinates ->
+                            onSearchFieldBottomChanged(coordinates.positionInRoot().y + coordinates.size.height)
+                        }
                         .fillMaxWidth()
                         .padding(start = 24.dp, end = 24.dp, top = 24.dp),
                 )
                 Spacer(Modifier.height(20.dp))
+                BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+                val viewportHeight = maxHeight
+                var todayHeightPx by remember { mutableIntStateOf(0) }
+                val density = LocalDensity.current
+                val emptyHeight = (viewportHeight - 24.dp - if (state.isMenuSearchMode) {
+                    0.dp
+                } else with(density) { todayHeightPx.toDp() }).coerceAtLeast(50.dp)
                 LazyColumn(
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxWidth(),
+                    modifier = Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(
                         start = 24.dp,
                         end = 24.dp,
@@ -137,6 +162,7 @@ internal fun FavoriteMenuContent(
                     ),
                 ) {
                     if (!state.isMenuSearchMode) item(key = "today") {
+                        Box(Modifier.onSizeChanged { todayHeightPx = it.height }) {
                         TodayMenuAccordion(
                             state = todayMenuState,
                             favoriteIds = favoriteIds,
@@ -147,6 +173,7 @@ internal fun FavoriteMenuContent(
                             onSave = onTodaySave,
                             onRetry = onTodayRetry,
                         )
+                        }
                     }
                     if (state.isMenuSearchMode) {
                         if (state.hasSubmittedMenuSearch) {
@@ -164,6 +191,7 @@ internal fun FavoriteMenuContent(
                                         MenuFavoriteEmptyState(
                                             stringResource(R.string.favorite_menu_search_empty_title),
                                             stringResource(R.string.favorite_menu_search_empty_description),
+                                            modifier = Modifier.heightIn(min = emptyHeight),
                                         )
                                     }
                                     items(
@@ -186,7 +214,7 @@ internal fun FavoriteMenuContent(
                                 Spacer(Modifier.height(16.dp))
                                 Text(
                                     stringResource(R.string.favorite_menu_section_title),
-                                    style = EatssuTheme.typography.subtitle1,
+                                    style = EatssuTheme.typography.subtitle2.copy(lineHeight = 24.sp),
                                     color = Gray700
                                 )
                                 Spacer(Modifier.height(12.dp))
@@ -209,6 +237,7 @@ internal fun FavoriteMenuContent(
                             MenuFavoriteEmptyState(
                                 stringResource(R.string.favorite_menu_empty_title),
                                 stringResource(R.string.favorite_menu_empty_description),
+                                modifier = Modifier.heightIn(min = emptyHeight),
                             )
                         }
                         items(state.favoriteMenus, key = { "favorite-${it.menuId}" }) { menu ->
@@ -219,6 +248,7 @@ internal fun FavoriteMenuContent(
                             Spacer(Modifier.height(12.dp))
                         }
                     }
+                }
                 }
             }
         }
@@ -320,9 +350,9 @@ private fun FavoriteMenuRow(
     MenuRow(
         text = menuLabel(
             menuName = menu.menuName,
-            restaurant = stringResource(menu.restaurant.displayNameResId),
             isDiscontinued = menu.isDiscontinued,
         ),
+        restaurant = stringResource(menu.restaurant.displayNameResId),
         isFavorite = isFavorite,
         onFavoriteClick = onFavoriteClick,
     )
@@ -337,9 +367,10 @@ private fun MenuSearchResultRow(
     MenuRow(
         text = menuLabel(
             menuName = menu.menuName,
-            restaurant = stringResource(menu.restaurant.displayNameResId),
             query = query,
         ),
+        restaurant = stringResource(menu.restaurant.displayNameResId),
+        isSearchResult = true,
         isFavorite = menu.isFavorite,
         onFavoriteClick = onFavoriteClick,
     )
@@ -348,23 +379,46 @@ private fun MenuSearchResultRow(
 @Composable
 private fun MenuRow(
     text: AnnotatedString,
+    restaurant: String,
     isFavorite: Boolean,
     onFavoriteClick: () -> Unit,
+    isSearchResult: Boolean = false,
 ) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .height(24.dp),
+            .padding(start = if (isSearchResult) 0.dp else 2.dp, end = if (isSearchResult) 4.dp else 2.dp)
+            .height(IntrinsicSize.Min),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(
-            text = text,
+        Column(
             modifier = Modifier.weight(1f),
-            style = EatssuTheme.typography.body3,
-            color = Gray700,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            Text(
+                text = text,
+                style = EatssuTheme.typography.body2.copy(
+                    fontFamily = if (isSearchResult) pretendardRegular else pretendardMedium,
+                    fontSize = 14.sp,
+                    lineHeight = 20.sp,
+                ),
+                color = Color.Black,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = restaurant,
+                style = EatssuTheme.typography.caption2.copy(
+                    fontFamily = pretendardMedium,
+                    fontSize = 10.sp,
+                    lineHeight = 12.sp,
+                ),
+                color = Color(0xFF9D9D9D),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        Spacer(Modifier.width(8.dp))
         Icon(
             painter = painterResource(
                 if (isFavorite) R.drawable.ic_like_filled else R.drawable.ic_like_line,
@@ -388,11 +442,10 @@ private fun MenuRow(
 private fun MenuFavoriteEmptyState(
     title: String,
     description: String,
+    modifier: Modifier = Modifier,
 ) {
     Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(260.dp),
+        modifier = modifier.fillMaxWidth(),
         contentAlignment = Alignment.Center,
     ) {
         Column(
@@ -401,12 +454,15 @@ private fun MenuFavoriteEmptyState(
         ) {
             Text(
                 text = title,
-                style = EatssuTheme.typography.subtitle1,
+                style = EatssuTheme.typography.subtitle2.copy(
+                    fontFamily = pretendardSemiBold,
+                    lineHeight = 24.sp,
+                ),
                 color = Gray700,
             )
             Text(
                 text = description,
-                style = EatssuTheme.typography.caption2,
+                style = EatssuTheme.typography.caption2.copy(fontFamily = pretendardMedium),
                 color = Gray600,
             )
         }
@@ -416,7 +472,6 @@ private fun MenuFavoriteEmptyState(
 @Composable
 private fun menuLabel(
     menuName: String,
-    restaurant: String,
     query: String? = null,
     isDiscontinued: Boolean = false,
 ): AnnotatedString = buildAnnotatedString {
@@ -435,18 +490,6 @@ private fun menuLabel(
             )
         }
     }
-
-    append("  ·  ")
-    val restaurantStart = length
-    append(restaurant)
-    addStyle(
-        style = SpanStyle(
-            color = Gray500,
-            fontSize = 12.sp,
-        ),
-        start = restaurantStart - 5,
-        end = length,
-    )
 
     if (isDiscontinued) {
         append("  ")

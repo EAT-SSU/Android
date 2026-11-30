@@ -177,6 +177,16 @@ android {
     }
 }
 
+androidComponents {
+    onVariants(selector().withBuildType("debug")) { variant ->
+        variant.outputs.forEach { output ->
+            // App Distribution QA version, independent of the Play Store release.
+            output.versionCode.set(76)
+            output.versionName.set("3.2.19")
+        }
+    }
+}
+
 dependencies {
     implementation(project(":core:design-system"))
     implementation(project(":core:common"))

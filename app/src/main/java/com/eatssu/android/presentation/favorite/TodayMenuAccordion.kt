@@ -53,6 +53,8 @@ import com.eatssu.design_system.theme.Primary
 import com.eatssu.design_system.theme.Secondary
 import com.eatssu.design_system.theme.White
 import com.eatssu.design_system.theme.pretendardMedium
+import com.eatssu.design_system.theme.pretendardSemiBold
+import androidx.compose.ui.unit.sp
 
 @Composable
 internal fun todayRestaurantLabel(restaurant: Restaurant): String = stringResource(
@@ -137,7 +139,7 @@ internal fun TodayMenuAccordion(
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Text(
                             todayRestaurantLabel(state.restaurant),
-                            style = EatssuTheme.typography.subtitle2,
+                            style = EatssuTheme.typography.subtitle2.copy(lineHeight = 24.sp),
                             color = Gray700
                         )
                         Icon(
@@ -150,7 +152,7 @@ internal fun TodayMenuAccordion(
                         )
                         Text(
                             todayTimeLabel(state.time),
-                            style = EatssuTheme.typography.subtitle2,
+                            style = EatssuTheme.typography.subtitle2.copy(lineHeight = 24.sp),
                             color = Gray700
                         )
                         Spacer(Modifier.weight(1f))
@@ -166,7 +168,7 @@ internal fun TodayMenuAccordion(
                     }
                     Text(
                         stringResource(R.string.today_favorite_hint),
-                        style = EatssuTheme.typography.caption2,
+                        style = EatssuTheme.typography.caption2.copy(fontFamily = pretendardMedium),
                         color = Gray400
                     )
                 }
@@ -293,6 +295,6 @@ private fun TodayMenuSaveButton(text: String, enabled: Boolean, onClick: () -> U
             ),
         contentAlignment = Alignment.Center,
     ) {
-        Text(text, style = EatssuTheme.typography.button2, color = White)
+        Text(text, style = EatssuTheme.typography.button2.copy(fontFamily = pretendardSemiBold), color = White)
     }
 }

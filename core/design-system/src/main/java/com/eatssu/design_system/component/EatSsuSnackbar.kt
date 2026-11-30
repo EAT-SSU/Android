@@ -1,6 +1,8 @@
 package com.eatssu.design_system.component
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
@@ -108,8 +110,42 @@ fun EatSsuSnackbar(
     type: EatSsuSnackbarType = EatSsuSnackbarType.Info,
     messageStyle: TextStyle = EatssuTheme.typography.body1,
     maxLines: Int = 2,
+    compact: Boolean = false,
+    actionStyle: TextStyle = EatssuTheme.typography.button2,
 ) {
     val colors = type.colors()
+
+    if (compact) {
+        Surface(
+            modifier = modifier,
+            shape = RoundedCornerShape(12.dp),
+            border = BorderStroke(1.dp, colors.stroke),
+            color = colors.container,
+        ) {
+            Row(
+                modifier = Modifier.heightIn(min = 48.dp).padding(horizontal = 16.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Icon(painterResource(colors.iconRes), null, Modifier.size(24.dp), tint = Color.Unspecified)
+                Text(
+                    text = message,
+                    modifier = Modifier.weight(1f),
+                    style = messageStyle,
+                    color = Gray600,
+                )
+                if (!actionLabel.isNullOrBlank() && onActionClick != null) {
+                    Text(
+                        text = actionLabel,
+                        style = actionStyle.copy(textDecoration = TextDecoration.Underline),
+                        color = colors.action,
+                        modifier = Modifier.clickable(onClick = onActionClick),
+                    )
+                }
+            }
+        }
+        return
+    }
 
     Surface(
         shape = RoundedCornerShape(12.dp),

@@ -54,6 +54,8 @@ class MainActivity : BaseActivity<ActivityMainBinding>(
     ActivityMainBinding::inflate,
     ScreenId.HOME_MAIN
 ) {
+    override val dispatchContentInsets: Boolean = true
+
     companion object {
         const val EXTRA_OPEN_MENU_FAVORITES = "open_menu_favorites"
         const val EXTRA_SHOW_NOTIFICATION_ENABLED_TOAST = "show_notification_enabled_toast"
@@ -318,6 +320,7 @@ class MainActivity : BaseActivity<ActivityMainBinding>(
             title = getString(R.string.dialog_notification_pre_permission_title),
             description = getString(R.string.dialog_notification_pre_permission_description),
         ) {
+            notificationDesign = true
             cancelText = getString(R.string.button_later)
             confirmText = getString(R.string.button_allow_notification)
             cancellable = true

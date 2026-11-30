@@ -30,6 +30,7 @@ import com.eatssu.android.R
 import com.eatssu.android.domain.model.PartnershipRestaurant
 import com.eatssu.android.presentation.map.MapExternalNavigator
 import com.eatssu.android.presentation.map.MapProvider
+import com.eatssu.android.presentation.map.PartnershipFavoriteFeedback
 import com.eatssu.android.presentation.map.component.MapRestaurantBottomSheet
 import com.eatssu.android.presentation.map.model.RestaurantInfo
 import com.eatssu.android.presentation.map.openMapWithoutResolution
@@ -53,6 +54,7 @@ fun FavoriteDetailRoute(
     onBack: () -> Unit,
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val favoriteFeedback by viewModel.favoriteFeedback.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
@@ -68,6 +70,10 @@ fun FavoriteDetailRoute(
         UiState.Error -> LaunchedEffect(Unit) { onBack() }
         is UiState.Success -> FavoriteDetailScreen(
             restaurant = state.data,
+            favoriteFeedback = favoriteFeedback,
+            onFavoriteClick = viewModel::toggleLike,
+            onUndoFavorite = viewModel::undoFavorite,
+            onDismissFeedback = viewModel::dismissFavoriteFeedback,
             onBack = onBack,
             onNaverMapClick = {
                 scope.launch {
@@ -87,6 +93,10 @@ fun FavoriteDetailRoute(
 @Composable
 private fun FavoriteDetailScreen(
     restaurant: PartnershipRestaurant,
+    favoriteFeedback: PartnershipFavoriteFeedback?,
+    onFavoriteClick: () -> Unit,
+    onUndoFavorite: () -> Unit,
+    onDismissFeedback: (Long) -> Unit,
     onBack: () -> Unit,
     onNaverMapClick: () -> Unit,
     onKakaoMapClick: () -> Unit,
@@ -136,6 +146,11 @@ private fun FavoriteDetailScreen(
 
         MapRestaurantBottomSheet(
             storeName = restaurant.storeName,
+            isLiked = restaurant.likedByUser,
+            onFavoriteClick = onFavoriteClick,
+            favoriteFeedback = favoriteFeedback,
+            onUndoFavorite = onUndoFavorite,
+            onDismissFeedback = onDismissFeedback,
             storeType = restaurant.storeType,
             mapRestaurantList = listOf(
                 RestaurantInfo(
