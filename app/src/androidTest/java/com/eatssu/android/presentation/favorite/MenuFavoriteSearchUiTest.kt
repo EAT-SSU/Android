@@ -7,12 +7,16 @@ import android.os.Bundle
 import android.os.SystemClock
 import android.view.KeyEvent
 import android.view.MotionEvent
+import android.view.WindowManager
 import android.view.accessibility.AccessibilityNodeInfo
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateOf
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -35,6 +39,49 @@ import java.util.concurrent.atomic.AtomicInteger
 class MenuFavoriteSearchUiTest {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     private val context = instrumentation.targetContext
+
+    @Test
+    fun shortSearchWarningMovesFromSearchFieldToBottomWhenImeCloses() {
+        val state = mutableStateOf(FavoriteState(favoriteMenuLoadState = MenuFavoriteLoadState.Success))
+        val feedback = mutableStateOf<FavoriteMenuSnackbarEvent?>(null)
+        launch {
+            FavoriteScreen(
+                uiState = UiState.Success(state.value),
+                onStoreTypeSelected = {},
+                onPartnershipClick = {},
+                onMenuSearchFocusChanged = { focused ->
+                    if (focused) state.value = state.value.copy(isMenuSearchMode = true)
+                },
+                onMenuSearchQueryChanged = { state.value = state.value.copy(menuSearchQuery = it) },
+                onMenuSearchSubmit = {
+                    if (state.value.normalizedMenuSearchQuery.length == 1) {
+                        feedback.value = FavoriteMenuSnackbarEvent(R.string.favorite_menu_search_too_short, true)
+                    }
+                },
+                menuSnackbarEvent = feedback.value,
+            )
+        }.use { scenario ->
+            val isField: (AccessibilityNodeInfo) -> Boolean = { it.className == "android.widget.EditText" }
+            tap(awaitNode(isField))
+            awaitIme(scenario, visible = true)
+            setQuery("a")
+            submitSearch()
+            val warning = context.getString(R.string.favorite_menu_search_too_short)
+            val field = Rect().also { awaitNode(isField).getBoundsInScreen(it) }
+            val keyboardOpen = Rect().also { awaitText(warning).getBoundsInScreen(it) }
+            assertTrue("Warning should be directly below the field", keyboardOpen.top >= field.bottom)
+            assertTrue(keyboardOpen.top - field.bottom <= 24 * context.resources.displayMetrics.density)
+
+            scenario.onActivity { activity ->
+                WindowCompat.getInsetsController(activity.window, activity.window.decorView)
+                    .hide(WindowInsetsCompat.Type.ime())
+            }
+            awaitIme(scenario, visible = false)
+            val keyboardClosed = Rect().also { awaitText(warning).getBoundsInScreen(it) }
+            assertTrue("The same warning should move down after dismissal", keyboardClosed.top > keyboardOpen.bottom)
+            assertEquals("a", state.value.menuSearchQuery)
+        }
+    }
 
     @Test
     fun focusTypingEnterFeedbackAndClose() {
@@ -233,8 +280,25 @@ class MenuFavoriteSearchUiTest {
 
     private fun launch(content: @Composable () -> Unit): ActivityScenario<ComponentActivity> =
         ActivityScenario.launch(ComponentActivity::class.java).also { scenario ->
-            scenario.onActivity { activity -> activity.enableEdgeToEdge(); activity.setContent { EatssuTheme { content() } } }
+            scenario.onActivity { activity ->
+                activity.enableEdgeToEdge()
+                activity.window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
+                activity.setContent { EatssuTheme { content() } }
+            }
         }
+
+    private fun awaitIme(scenario: ActivityScenario<ComponentActivity>, visible: Boolean) {
+        repeat(40) {
+            var matches = false
+            scenario.onActivity { activity ->
+                matches = ViewCompat.getRootWindowInsets(activity.window.decorView)
+                    ?.isVisible(WindowInsetsCompat.Type.ime()) == visible
+            }
+            if (matches) return
+            Thread.sleep(100)
+        }
+        error("Expected keyboard visibility: $visible")
+    }
 
     private fun setQuery(query: String) {
         val field = awaitNode { it.className?.toString() == "android.widget.EditText" }

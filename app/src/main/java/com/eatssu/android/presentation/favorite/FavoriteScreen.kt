@@ -3,6 +3,7 @@ package com.eatssu.android.presentation.favorite
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
@@ -20,6 +21,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.offset
@@ -43,6 +45,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -57,6 +60,8 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.dimensionResource
@@ -194,6 +199,24 @@ internal fun FavoriteScreen(
     var selectedPage by rememberSaveable { mutableStateOf(if (showPartnership) PARTNERSHIP_PAGE else MENU_PAGE) }
     var isEditMode by remember { mutableStateOf(false) }
     var selectedPartnershipIds by remember { mutableStateOf(setOf<Int>()) }
+    var bodyTopInRoot by remember { mutableFloatStateOf(0f) }
+    var searchBottomInRoot by remember { mutableFloatStateOf(0f) }
+    val isKeyboardVisible = WindowInsets.ime.getBottom(LocalDensity.current) > 0
+    val isShortSearchFeedback = menuSnackbarEvent?.messageRes == R.string.favorite_menu_search_too_short
+    val showFeedback = menuSnackbarEvent != null &&
+        (!isShortSearchFeedback || selectedPage == MENU_PAGE &&
+            (uiState as? UiState.Success)?.data?.isMenuSearchMode == true)
+    val searchAnchorProgress = animateFloatAsState(
+        targetValue = if (isShortSearchFeedback && isKeyboardVisible) 1f else 0f,
+        label = "shortSearchFeedbackAnchor",
+    )
+    val feedbackBottomGap = with(LocalDensity.current) { 20.dp.roundToPx() }
+    val feedbackAlignment = Alignment { size, space, _ ->
+        val bottomAnchor = (space.height - size.height - feedbackBottomGap).coerceAtLeast(0)
+        val searchAnchor = (searchBottomInRoot - bodyTopInRoot).coerceIn(0f, bottomAnchor.toFloat())
+        val top = bottomAnchor + (searchAnchor - bottomAnchor) * searchAnchorProgress.value
+        IntOffset((space.width - size.width) / 2, top.roundToInt())
+    }
 
     BackHandler(enabled = isEditMode) {
         isEditMode = false
@@ -247,7 +270,8 @@ internal fun FavoriteScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
-                .padding(bottom = dimensionResource(R.dimen.bottom_nav_height)),
+                .padding(bottom = dimensionResource(R.dimen.bottom_nav_height))
+                .onGloballyPositioned { bodyTopInRoot = it.positionInRoot().y },
         ) {
             Column(modifier = Modifier.fillMaxSize()) {
                 if (isEditMode) {
@@ -300,6 +324,7 @@ internal fun FavoriteScreen(
                                 onSearchFocusChanged = onMenuSearchFocusChanged,
                                 onSearchSubmit = onMenuSearchSubmit,
                                 onSearchExit = onMenuSearchExit,
+                                onSearchFieldBottomChanged = { searchBottomInRoot = it },
                                 onSearchFavoriteClick = onSearchFavoriteClick,
                                 onFavoriteMenuClick = onFavoriteMenuClick,
                                 todayMenuState = todayMenuState,
@@ -314,38 +339,38 @@ internal fun FavoriteScreen(
                 }
             }
 
-            AnimatedVisibility(
-                visible = menuSnackbarEvent != null,
-                enter = fadeIn() + slideInVertically { it / 2 },
-                exit = fadeOut() + slideOutVertically { it / 2 },
-                modifier = Modifier
-                    .imePadding()
-                    .align(Alignment.BottomCenter)
-                    .padding(horizontal = 24.dp)
-                    .padding(bottom = 20.dp),
-            ) {
-                menuSnackbarEvent?.let { event ->
-                    EatSsuSnackbar(
-                        message = stringResource(event.messageRes),
-                        modifier = Modifier.fillMaxWidth(),
-                        messageStyle = EatssuTheme.typography.body2,
-                        maxLines = 1,
-                        compact = true,
-                        actionLabel = if (event.removedMenu != null || event.removedPartnerships.isNotEmpty()) {
-                            stringResource(R.string.favorite_undo)
-                        } else null,
-                        onActionClick = onUndoSnackbar,
-                        actionStyle = EatssuTheme.typography.button2.copy(
-                            fontFamily = pretendardSemiBold,
-                            fontSize = if (event.removedMenu != null) 12.sp else 14.sp,
-                            lineHeight = if (event.removedMenu != null) 18.sp else 20.sp,
-                        ),
-                        type = if (event.isError) {
-                            EatSsuSnackbarType.Danger
-                        } else {
-                            EatSsuSnackbarType.Success
-                        },
-                    )
+            Box(Modifier.matchParentSize().imePadding()) {
+                AnimatedVisibility(
+                    visible = showFeedback,
+                    enter = fadeIn() + slideInVertically { it / 2 },
+                    exit = fadeOut() + slideOutVertically { it / 2 },
+                    modifier = Modifier
+                        .align(feedbackAlignment)
+                        .padding(horizontal = 24.dp),
+                ) {
+                    menuSnackbarEvent?.let { event ->
+                        EatSsuSnackbar(
+                            message = stringResource(event.messageRes),
+                            modifier = Modifier.fillMaxWidth(),
+                            messageStyle = EatssuTheme.typography.body2,
+                            maxLines = 1,
+                            compact = true,
+                            actionLabel = if (event.removedMenu != null || event.removedPartnerships.isNotEmpty()) {
+                                stringResource(R.string.favorite_undo)
+                            } else null,
+                            onActionClick = onUndoSnackbar,
+                            actionStyle = EatssuTheme.typography.button2.copy(
+                                fontFamily = pretendardSemiBold,
+                                fontSize = if (event.removedMenu != null) 12.sp else 14.sp,
+                                lineHeight = if (event.removedMenu != null) 18.sp else 20.sp,
+                            ),
+                            type = if (event.isError) {
+                                EatSsuSnackbarType.Danger
+                            } else {
+                                EatSsuSnackbarType.Success
+                            },
+                        )
+                    }
                 }
             }
         }

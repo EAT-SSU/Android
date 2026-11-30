@@ -13,10 +13,12 @@ import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -49,6 +51,8 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -94,15 +98,19 @@ internal fun FavoriteMenuContent(
     onSearchFocusChanged: (Boolean) -> Unit = {},
     onSearchSubmit: () -> Unit = {},
     onSearchExit: () -> Unit = {},
+    onSearchFieldBottomChanged: (Float) -> Unit = {},
 ) {
     val focusManager = LocalFocusManager.current
     val keyboard = LocalSoftwareKeyboardController.current
+    val isKeyboardVisible = WindowInsets.ime.getBottom(LocalDensity.current) > 0
     val exitSearch = {
         focusManager.clearFocus(force = true)
         keyboard?.hide()
         onSearchExit()
     }
-    BackHandler(enabled = (uiState as? UiState.Success)?.data?.isMenuSearchMode == true) { exitSearch() }
+    BackHandler(
+        enabled = !isKeyboardVisible && (uiState as? UiState.Success)?.data?.isMenuSearchMode == true,
+    ) { exitSearch() }
     var showMealSelection by rememberSaveable { mutableStateOf(false) }
     if (showMealSelection) {
         TodayMealSelectionSheet(
@@ -131,6 +139,9 @@ internal fun FavoriteMenuContent(
                     onSubmit = onSearchSubmit,
                     onExit = exitSearch,
                     modifier = Modifier
+                        .onGloballyPositioned { coordinates ->
+                            onSearchFieldBottomChanged(coordinates.positionInRoot().y + coordinates.size.height)
+                        }
                         .fillMaxWidth()
                         .padding(start = 24.dp, end = 24.dp, top = 24.dp),
                 )
