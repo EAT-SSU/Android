@@ -205,5 +205,6 @@ private class SearchFixture {
         )
     }
 
-    fun viewModel() = FavoriteViewModel(partnerships, order, repository).also { it.loadFavorites() }
+    fun viewModel() = FavoriteViewModel(partnerships, order, repository, mockk(relaxed = true))
+        .also { it.loadFavorites() }
 }

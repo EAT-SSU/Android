@@ -76,6 +76,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.eatssu.android.analytics.LocalAnalyticsTracker
 import com.eatssu.android.domain.model.FavoriteMenu
 import com.eatssu.android.domain.model.MenuFavoriteSearchResult
 import com.eatssu.android.domain.model.PartnershipRestaurant
@@ -86,6 +87,7 @@ import com.eatssu.android.presentation.map.iconRes
 import com.eatssu.android.presentation.util.TrackScreenViewEvent
 import com.eatssu.android.R
 import com.eatssu.common.UiState
+import com.eatssu.common.analytics.FavoriteAnalyticsEvent
 import com.eatssu.common.enums.Restaurant
 import com.eatssu.common.enums.ScreenId
 import com.eatssu.common.enums.StoreType
@@ -124,6 +126,7 @@ fun FavoriteRoute(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val todayState by viewModel.todayMenuState.collectAsStateWithLifecycle()
+    val analyticsTracker = LocalAnalyticsTracker.current
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.refreshTodayMenusIfDateChanged() }
     LaunchedEffect(viewModel) {
         while (true) {
@@ -148,7 +151,10 @@ fun FavoriteRoute(
         uiState = uiState,
         showPartnership = showPartnership,
         onStoreTypeSelected = viewModel::selectStoreType,
-        onPartnershipClick = onPartnershipClick,
+        onPartnershipClick = { partnership ->
+            analyticsTracker.track(FavoriteAnalyticsEvent.PartnerDetailClicked(partnership.id))
+            onPartnershipClick(partnership)
+        },
         onRemoveFavorite = viewModel::removeFavorite,
         onRemoveFavorites = viewModel::removeFavorites,
         onMenuSearchQueryChanged = viewModel::onMenuSearchQueryChanged,
@@ -197,6 +203,7 @@ internal fun FavoriteScreen(
     onTodaySave: () -> Unit = {},
     onTodayRetry: () -> Unit = {},
 ) {
+    val analyticsTracker = LocalAnalyticsTracker.current
     var selectedPage by rememberSaveable { mutableStateOf(if (showPartnership) PARTNERSHIP_PAGE else MENU_PAGE) }
     var isEditMode by remember { mutableStateOf(false) }
     var selectedPartnershipIds by remember { mutableStateOf(setOf<Int>()) }
@@ -303,7 +310,13 @@ internal fun FavoriteScreen(
                             stringResource(R.string.favorite_partnership_tab),
                         ),
                         selectedPage = selectedPage,
-                        onPageSelected = { selectedPage = it },
+                        onPageSelected = { page ->
+                            analyticsTracker.track(
+                                if (page == MENU_PAGE) FavoriteAnalyticsEvent.MenuTabClicked
+                                else FavoriteAnalyticsEvent.PartnerTabClicked,
+                            )
+                            selectedPage = page
+                        },
                     )
 
                     Box(modifier = Modifier.fillMaxSize()) {

@@ -22,6 +22,8 @@ import kotlinx.coroutines.launch
 @AndroidEntryPoint
 class NotificationActivity : AppCompatActivity() {
     private val viewModel: NotificationViewModel by viewModels()
+    private var isOpeningNotification = false
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
@@ -44,9 +46,11 @@ class NotificationActivity : AppCompatActivity() {
                     onRetry = viewModel::refresh,
                     onBack = { finish() },
                     onMarkAllRead = viewModel::markAllRead,
-                    onNotificationClick = { notification ->
+                    onNotificationClick = openNotification@{ notification ->
+                        if (isOpeningNotification) return@openNotification
+                        isOpeningNotification = true
                         lifecycleScope.launch {
-                            if (!viewModel.markRead(notification.id)) {
+                            if (!viewModel.onNotificationClick(notification)) {
                                 Toast.makeText(this@NotificationActivity, R.string.notification_read_error, Toast.LENGTH_SHORT).show()
                             }
                             setResult(Activity.RESULT_OK, Intent().apply {

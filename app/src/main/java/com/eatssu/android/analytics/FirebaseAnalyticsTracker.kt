@@ -38,7 +38,8 @@ internal fun Map<String, Any>.toBundle(): Bundle =
                 is Long -> putLong(key, value)
                 is Double -> putDouble(key, value)
                 is Float -> putFloat(key, value)
-                is Boolean -> putBoolean(key, value)
+                // Firebase event parameters do not support Boolean; PostHog still gets the raw value.
+                is Boolean -> putLong(key, if (value) 1L else 0L)
                 is Bundle -> putBundle(key, value)
                 else -> putString(key, value.toString())
             }

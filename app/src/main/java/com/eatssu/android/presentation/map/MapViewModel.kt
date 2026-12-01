@@ -14,6 +14,7 @@ import com.eatssu.android.presentation.map.model.RestaurantInfo
 import com.eatssu.common.UiEvent
 import com.eatssu.common.UiState
 import com.eatssu.common.analytics.AnalyticsTracker
+import com.eatssu.common.analytics.FavoriteAnalyticsEvent
 import com.eatssu.common.analytics.MapAnalyticsEvent
 import com.eatssu.common.enums.StoreType
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -88,7 +89,7 @@ class MapViewModel @Inject constructor(
         val id = feedback.undoPartnershipId ?: return
         _favoriteFeedback.value = null
         val state = (_uiState.value as? UiState.Success)?.data ?: return
-        if (state.partnershipLikeStatus(id) == false) likePartnership(id)
+        if (state.partnershipLikeStatus(id) == false) changePartnershipLike(id, trackClick = false)
     }
 
     private val _departmentId = MutableStateFlow<Long>(-1)
@@ -255,11 +256,25 @@ class MapViewModel @Inject constructor(
     }
 
     fun likePartnership(id: Int) {
+        changePartnershipLike(id, trackClick = true)
+    }
+
+    private fun changePartnershipLike(id: Int, trackClick: Boolean) {
         if (!pendingFavoriteIds.add(id)) return
         viewModelScope.launch {
             try {
                 val current = _uiState.value as? UiState.Success ?: return@launch
                 val wasLiked = current.data.partnershipLikeStatus(id) ?: return@launch
+
+                if (trackClick) {
+                    analyticsTracker.track(
+                        FavoriteAnalyticsEvent.Toggled(
+                            favorited = !wasLiked,
+                            pickType = FavoriteAnalyticsEvent.PickType.RESTAURANT,
+                            pickId = id.toLong(),
+                        ),
+                    )
+                }
 
                 // Keep marker identity stable; update only the selected favorite state.
                 _uiState.value = UiState.Success(current.data.togglePartnershipLike(id))

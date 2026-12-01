@@ -19,6 +19,7 @@ import com.eatssu.common.UiText
 import com.eatssu.common.analytics.AnalyticsTracker
 import com.eatssu.common.analytics.ClickMyPageMenuEvent
 import com.eatssu.common.analytics.ClickPlzNotMeEvent
+import com.eatssu.common.analytics.FavoriteAnalyticsEvent
 import com.eatssu.common.enums.ToastType
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -85,6 +86,18 @@ class MainViewModel @Inject constructor(
                 ),
             )
 
+        }
+    }
+
+    fun trackFavoriteNavigationClick() {
+        viewModelScope.launch {
+            val user = getUserCollegeDepartmentUseCase()
+            analyticsTracker.track(
+                FavoriteAnalyticsEvent.NavigationClicked(
+                    college = user.userCollege.collegeId.toLong(),
+                    major = user.userDepartment.departmentId.toLong(),
+                ),
+            )
         }
     }
 
