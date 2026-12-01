@@ -5,8 +5,10 @@ import androidx.lifecycle.viewModelScope
 import com.eatssu.android.data.model.ApiResult
 import com.eatssu.android.domain.model.PartnershipRestaurant
 import com.eatssu.android.domain.repository.PartnershipRepository
-import com.eatssu.common.UiState
 import com.eatssu.android.presentation.map.PartnershipFavoriteFeedback
+import com.eatssu.common.UiState
+import com.eatssu.common.analytics.AnalyticsTracker
+import com.eatssu.common.analytics.FavoriteAnalyticsEvent
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -17,6 +19,7 @@ import javax.inject.Inject
 @HiltViewModel
 class FavoriteDetailViewModel @Inject constructor(
     private val partnershipRepository: PartnershipRepository,
+    private val analyticsTracker: AnalyticsTracker,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow<UiState<PartnershipRestaurant>>(UiState.Init)
@@ -34,7 +37,7 @@ class FavoriteDetailViewModel @Inject constructor(
         val current = (_uiState.value as? UiState.Success)?.data ?: return
         if (feedback.undoPartnershipId != current.id || current.likedByUser) return
         _favoriteFeedback.value = null
-        toggleLike()
+        changeLike(trackClick = false)
     }
 
     fun showPartnership(partnership: PartnershipRestaurant) {
@@ -55,9 +58,22 @@ class FavoriteDetailViewModel @Inject constructor(
     }
 
     fun toggleLike() {
+        changeLike(trackClick = true)
+    }
+
+    private fun changeLike(trackClick: Boolean) {
         val current = (_uiState.value as? UiState.Success)?.data ?: return
         if (isChangingFavorite) return
         isChangingFavorite = true
+        if (trackClick) {
+            analyticsTracker.track(
+                FavoriteAnalyticsEvent.Toggled(
+                    favorited = !current.likedByUser,
+                    pickType = FavoriteAnalyticsEvent.PickType.RESTAURANT,
+                    pickId = current.id.toLong(),
+                ),
+            )
+        }
         viewModelScope.launch {
             try {
                 val result = partnershipRepository.likePartnership(current.id, current.likedByUser)

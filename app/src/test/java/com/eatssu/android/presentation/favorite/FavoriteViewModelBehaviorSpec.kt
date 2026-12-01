@@ -3,6 +3,8 @@ package com.eatssu.android.presentation.favorite
 import com.eatssu.android.R
 import com.eatssu.android.data.local.FavoritePartnershipDataStore
 import com.eatssu.android.data.model.ApiResult
+import com.eatssu.common.analytics.AnalyticsTracker
+import com.eatssu.common.analytics.FavoriteAnalyticsEvent
 import com.eatssu.android.domain.model.FavoriteMenu
 import com.eatssu.android.domain.model.MenuFavoriteSearchResult
 import com.eatssu.android.domain.repository.MenuFavoriteRepository
@@ -17,6 +19,7 @@ import io.kotest.matchers.shouldBe
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.mockk
+import io.mockk.verify
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancel
@@ -39,7 +42,7 @@ class FavoriteViewModelBehaviorSpec : AppBehaviorSpec({
         coEvery { dataStore.reconcile(listOf(1, 2)) } returns listOf(2, 1)
         coEvery { menuRepository.getFavoriteMenus() } returns ApiResult.Success(emptyList())
 
-        val viewModel = FavoriteViewModel(repository, dataStore, menuRepository)
+        val viewModel = FavoriteViewModel(repository, dataStore, menuRepository, mockk(relaxed = true))
 
         `when`("찜 목록을 불러오면") {
             viewModel.loadFavorites()
@@ -94,7 +97,8 @@ class FavoriteViewModelBehaviorSpec : AppBehaviorSpec({
             coEvery { repository.likePartnership(1, true) } returns ApiResult.Success(Unit)
             coEvery { repository.likePartnership(2, true) } returns ApiResult.Failure(500, "failed")
             coEvery { repository.likePartnership(1, false) } returns ApiResult.Success(Unit)
-            val vm = FavoriteViewModel(repository, order, menus)
+            val analytics = mockk<AnalyticsTracker>(relaxed = true)
+            val vm = FavoriteViewModel(repository, order, menus, analytics)
             vm.loadFavorites()
             val events = mutableListOf<FavoriteMenuSnackbarEvent>()
             val scope = CoroutineScope(Dispatchers.Unconfined)
@@ -108,6 +112,9 @@ class FavoriteViewModelBehaviorSpec : AppBehaviorSpec({
                 (vm.uiState.value as UiState.Success).data.partnerships.map { it.partnershipId }.toSet() shouldBe setOf(1, 2)
                 coVerify(exactly = 1) { repository.likePartnership(1, false) }
                 coVerify(exactly = 0) { repository.likePartnership(2, false) }
+                verify(exactly = 1) { analytics.track(FavoriteAnalyticsEvent.PartnerRemoveClicked(1)) }
+                verify(exactly = 1) { analytics.track(FavoriteAnalyticsEvent.PartnerRemoveClicked(2)) }
+                verify(exactly = 0) { analytics.track(ofType<FavoriteAnalyticsEvent.Toggled>()) }
             } finally {
                 job.cancel()
                 scope.cancel()
@@ -138,7 +145,7 @@ class FavoriteViewModelBehaviorSpec : AppBehaviorSpec({
         coEvery { menuRepository.searchMenus("김치") } returns ApiResult.Success(listOf(searchResult))
         coEvery { menuRepository.addFavoriteMenu(20L) } returns ApiResult.Success(Unit)
 
-        val viewModel = FavoriteViewModel(partnershipRepository, dataStore, menuRepository)
+        val viewModel = FavoriteViewModel(partnershipRepository, dataStore, menuRepository, mockk(relaxed = true))
 
         `when`("찜 목록을 불러오면") {
             viewModel.loadFavorites()
@@ -202,7 +209,7 @@ class FavoriteViewModelBehaviorSpec : AppBehaviorSpec({
         coEvery { menuRepository.getFavoriteMenus() } returns ApiResult.Success(listOf(favoriteMenu))
         coEvery { menuRepository.removeFavoriteMenu(10L) } returns ApiResult.Success(Unit)
 
-        val viewModel = FavoriteViewModel(partnershipRepository, dataStore, menuRepository)
+        val viewModel = FavoriteViewModel(partnershipRepository, dataStore, menuRepository, mockk(relaxed = true))
 
         `when`("하트를 누르면") {
             val events = mutableListOf<FavoriteMenuSnackbarEvent>()
@@ -245,7 +252,7 @@ class FavoriteViewModelBehaviorSpec : AppBehaviorSpec({
             ApiResult.Success(emptyList()),
         )
 
-        val viewModel = FavoriteViewModel(partnershipRepository, dataStore, menuRepository)
+        val viewModel = FavoriteViewModel(partnershipRepository, dataStore, menuRepository, mockk(relaxed = true))
 
         `when`("재조회가 실패한 뒤 다시 조회하면") {
             viewModel.loadFavorites()

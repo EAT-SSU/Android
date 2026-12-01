@@ -7,12 +7,15 @@ import com.eatssu.android.domain.repository.MenuFavoriteRepository
 import com.eatssu.android.domain.repository.PartnershipRepository
 import com.eatssu.android.test.AppBehaviorSpec
 import com.eatssu.common.UiState
+import com.eatssu.common.analytics.AnalyticsTracker
+import com.eatssu.common.analytics.FavoriteAnalyticsEvent
 import com.eatssu.common.enums.Restaurant
 import com.eatssu.common.enums.Time
 import io.kotest.matchers.shouldBe
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.mockk
+import io.mockk.verify
 import java.time.LocalDate
 
 class TodayMenuFavoritesBehaviorSpec : AppBehaviorSpec({
@@ -62,6 +65,8 @@ class TodayMenuFavoritesBehaviorSpec : AppBehaviorSpec({
             vm.toggleTodayMenu(1)
             vm.toggleTodayMenu(2)
             vm.saveTodayMenus()
+            verify(exactly = 1) { fixture.analytics.track(FavoriteAnalyticsEvent.MenusAddedClicked(2)) }
+            verify(exactly = 0) { fixture.analytics.track(ofType<FavoriteAnalyticsEvent.Toggled>()) }
             (vm.uiState.value as UiState.Success).data.favoriteMenus.map { it.menuId } shouldBe listOf(
                 1L
             )
@@ -96,6 +101,18 @@ class TodayMenuFavoritesBehaviorSpec : AppBehaviorSpec({
             vm.configureTodayMenus(null, null, true)
             vm.saveTodayMenus()
             coVerify(exactly = 0) { fixture.menus.addFavoriteMenu(any()) }
+            verify(exactly = 0) { fixture.analytics.track(any()) }
+        }
+        then("같은 식당과 시간으로 필터를 적용해도 실제 적용 클릭만 기록한다") {
+            val fixture = TodayFavoriteFixture()
+            val vm = fixture.viewModel()
+            vm.configureTodayMenus(Restaurant.HAKSIK, Time.LUNCH, true)
+            verify(exactly = 0) { fixture.analytics.track(any()) }
+            vm.changeTodayMeal(Restaurant.HAKSIK, Time.LUNCH)
+            verify(exactly = 1) {
+                fixture.analytics.track(FavoriteAnalyticsEvent.MenuFilterApplied(Restaurant.HAKSIK, Time.LUNCH))
+            }
+            coVerify(exactly = 1) { fixture.menus.getTodayMenus(any(), any(), any()) }
         }
         then("식단 조회 실패를 표시하고 재시도로 복구한다") {
             val fixture = TodayFavoriteFixture()
@@ -132,6 +149,7 @@ class TodayMenuFavoritesBehaviorSpec : AppBehaviorSpec({
 
 private class TodayFavoriteFixture {
     val menus = mockk<MenuFavoriteRepository>()
+    val analytics = mockk<AnalyticsTracker>(relaxed = true)
     private val partnerships = mockk<PartnershipRepository>()
     private val order = mockk<FavoritePartnershipDataStore>()
 
@@ -149,5 +167,5 @@ private class TodayFavoriteFixture {
         }
     }
 
-    fun viewModel() = FavoriteViewModel(partnerships, order, menus).also { it.loadFavorites() }
+    fun viewModel() = FavoriteViewModel(partnerships, order, menus, analytics).also { it.loadFavorites() }
 }

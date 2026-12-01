@@ -183,6 +183,7 @@ class MainActivity : BaseActivity<ActivityMainBinding>(
 //                }
 
                 R.id.favorite_menu -> {
+                    mainViewModel.trackFavoriteNavigationClick()
                     navController.navigate(R.id.favoriteFragment)
                     true
                 }

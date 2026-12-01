@@ -13,6 +13,8 @@ import com.eatssu.android.domain.model.PartnershipRestaurant
 import com.eatssu.android.domain.repository.MenuFavoriteRepository
 import com.eatssu.android.domain.repository.PartnershipRepository
 import com.eatssu.common.UiState
+import com.eatssu.common.analytics.AnalyticsTracker
+import com.eatssu.common.analytics.FavoriteAnalyticsEvent
 import com.eatssu.common.enums.Restaurant
 import com.eatssu.common.enums.StoreType
 import com.eatssu.common.enums.Time
@@ -85,6 +87,7 @@ class FavoriteViewModel @Inject constructor(
     private val partnershipRepository: PartnershipRepository,
     private val favoritePartnershipDataStore: FavoritePartnershipDataStore,
     private val menuFavoriteRepository: MenuFavoriteRepository,
+    private val analyticsTracker: AnalyticsTracker,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow<UiState<FavoriteState>>(UiState.Init)
@@ -138,6 +141,7 @@ class FavoriteViewModel @Inject constructor(
 
     fun changeTodayMeal(restaurant: Restaurant, time: Time) {
         if (!isTodayMealAvailable(restaurant, time) || _todayMenuState.value.isSaving) return
+        analyticsTracker.track(FavoriteAnalyticsEvent.MenuFilterApplied(restaurant, time))
         if (_todayMenuState.value.restaurant == restaurant && _todayMenuState.value.time == time) return
         _todayMenuState.update {
             it.copy(
@@ -207,6 +211,7 @@ class FavoriteViewModel @Inject constructor(
         if (menus.isEmpty() || menus.any { it.menuId in pendingMenuActions }) return
         pendingMenuActions.addAll(menus.map { it.menuId })
         _todayMenuState.update { it.copy(isSaving = true) }
+        analyticsTracker.track(FavoriteAnalyticsEvent.MenusAddedClicked(menus.size))
         viewModelScope.launch {
             try {
                 val results = menus.map { menu ->
@@ -387,6 +392,7 @@ class FavoriteViewModel @Inject constructor(
 
     fun toggleMenuFavorite(item: MenuFavoriteSearchResult) {
         if (!pendingMenuActions.add(item.menuId)) return
+        trackMenuToggle(item.menuId, favorited = !item.isFavorite)
         viewModelScope.launch {
             try {
                 val result = if (item.isFavorite) {
@@ -450,6 +456,7 @@ class FavoriteViewModel @Inject constructor(
             try {
                 val state = (_uiState.value as? UiState.Success)?.data ?: return@launch
                 val isFavorite = item.menuId !in state.unfavoritedMenuIds
+                trackMenuToggle(item.menuId, favorited = !isFavorite)
                 val result = if (isFavorite) {
                     menuFavoriteRepository.removeFavoriteMenu(item.menuId)
                 } else {
@@ -491,7 +498,14 @@ class FavoriteViewModel @Inject constructor(
         }
     }
 
+    private fun trackMenuToggle(menuId: Long, favorited: Boolean) {
+        analyticsTracker.track(
+            FavoriteAnalyticsEvent.Toggled(favorited, FavoriteAnalyticsEvent.PickType.MENU, menuId),
+        )
+    }
+
     fun selectStoreType(storeType: StoreType?) {
+        analyticsTracker.track(FavoriteAnalyticsEvent.PartnerCategoryClicked(storeType))
         updateState { it.copy(selectedStoreType = storeType) }
     }
 
@@ -505,6 +519,9 @@ class FavoriteViewModel @Inject constructor(
             ?.filter { it.partnershipId in partnershipIds }.orEmpty()
         val targets = items.filter { pendingPartnershipActions.add(it.partnershipId) }
         if (targets.isEmpty()) return
+        targets.forEach {
+            analyticsTracker.track(FavoriteAnalyticsEvent.PartnerRemoveClicked(it.partnershipId))
+        }
         viewModelScope.launch {
             try {
                 val successfulItems = targets.map { item ->

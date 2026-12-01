@@ -3,6 +3,7 @@ package com.eatssu.common.analytics
 import com.eatssu.common.enums.LaunchPath
 import com.eatssu.common.enums.Restaurant
 import com.eatssu.common.enums.ScreenId
+import com.eatssu.common.enums.StoreType
 import com.eatssu.common.enums.Time
 
 sealed interface AnalyticsEvent {
@@ -98,6 +99,83 @@ sealed interface ReviewAnalyticsEvent : AnalyticsEvent {
         override val properties = buildMap {
             put("lang_to", langTo)
         }
+    }
+}
+
+sealed interface FavoriteAnalyticsEvent : AnalyticsEvent {
+    data class NavigationClicked(val college: Long, val major: Long) : FavoriteAnalyticsEvent {
+        override val eventName = "click_favorite"
+        override val properties = mapOf("college" to college, "major" to major)
+    }
+
+    data object MenuTabClicked : FavoriteAnalyticsEvent {
+        override val eventName = "click_favorite_menu"
+        override val properties = emptyMap<String, Any>()
+    }
+
+    data object PartnerTabClicked : FavoriteAnalyticsEvent {
+        override val eventName = "click_favorite_partner_restaurant"
+        override val properties = emptyMap<String, Any>()
+    }
+
+    data class MenuFilterApplied(val restaurant: Restaurant, val time: Time) : FavoriteAnalyticsEvent {
+        override val eventName = "click_favorite_menu_filter"
+        override val properties = buildMap {
+            putRestaurant("restaurants", restaurant)
+            put("mealtime", time.value)
+        }
+    }
+
+    data class PartnerCategoryClicked(val storeType: StoreType?) : FavoriteAnalyticsEvent {
+        override val eventName = "click_favorite_partner_category"
+        override val properties = mapOf("category" to when (storeType) {
+            null -> "all"
+            StoreType.RESTAURANT -> "restaurant"
+            StoreType.CAFE -> "cafe"
+            StoreType.PUB -> "drink"
+        })
+    }
+
+    enum class PickType(val value: String) { MENU("menu"), RESTAURANT("restaurant") }
+
+    data class Toggled(
+        val favorited: Boolean,
+        val pickType: PickType,
+        val pickId: Long,
+    ) : FavoriteAnalyticsEvent {
+        override val eventName = "click_favorite_toggle"
+        override val properties = mapOf(
+            "favorited" to favorited,
+            "pick_type" to pickType.value,
+            "pick_id" to pickId,
+        )
+    }
+
+    data class MenusAddedClicked(val menuCount: Int) : FavoriteAnalyticsEvent {
+        override val eventName = "click_add_favorite_n_menus"
+        override val properties = mapOf("n_menus" to menuCount.toLong())
+    }
+
+    data class PartnerRemoveClicked(val partnershipId: Int) : FavoriteAnalyticsEvent {
+        override val eventName = "click_remove_favorite_partner_restaurant"
+        override val properties = mapOf("partner_restaurant_id" to partnershipId.toLong())
+    }
+
+    data class PartnerDetailClicked(val partnershipId: Int) : FavoriteAnalyticsEvent {
+        override val eventName = "click_favorite_partner_restaurant_detail"
+        override val properties = mapOf("partner_restaurant_id" to partnershipId.toLong())
+    }
+}
+
+sealed interface NotificationAnalyticsEvent : AnalyticsEvent {
+    data class FavoriteMenuNotificationClicked(val notificationId: Long) : NotificationAnalyticsEvent {
+        override val eventName = "click_notification_in_app"
+        override val properties = mapOf("notification_id" to notificationId)
+    }
+
+    data object ReadAllClicked : NotificationAnalyticsEvent {
+        override val eventName = "click_read_all_notifications"
+        override val properties = emptyMap<String, Any>()
     }
 }
 
