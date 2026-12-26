@@ -76,8 +76,16 @@ jobs:
     - name: Grant execute permission for gradlew
       run: chmod +x gradlew
 
+    - name: Diagnose Kakao Maven access
+      run: |
+        for module in v2-user v2-talk; do
+          url="https://devrepo.kakao.com/nexus/content/groups/public/com/kakao/sdk/$module/2.23.0/$module-2.23.0.pom"
+          curl --head --location --silent --show-error --max-time 12 --output /dev/null \
+            --write-out "Kakao SDK $module: HTTP %{http_code} in %{time_total}s\n" "$url" || true
+        done
+
     - name: Run unit tests (required)
-      run: ./gradlew :app:testDebugUnitTest :core:common:testDebugUnitTest
+      run: ./gradlew :app:testDebugUnitTest :core:common:testDebugUnitTest --stacktrace
 
     # - name: Assemble Debug APK
     #   if: >
