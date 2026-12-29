@@ -437,4 +437,9 @@
     <string name="notification_retention">Xem thông báo trong 7 ngày qua</string>
     <string name="notification_hours_ago">%1$d giờ trước</string>
     <string name="notification_date">%2$d/%1$d</string>
+    <string name="survey_popup_title">Bạn muốn nhận phiếu cà phê?</string>
+    <string name="survey_popup_description">EAT-SSU đang chuẩn bị tính năng mới!\nTham gia khảo sát để nhận phiếu cà phê ☕️</string>
+    <string name="survey_popup_close">Đóng</string>
+    <string name="survey_popup_participate">Tham gia</string>
+    <string name="survey_open_error">Không mở được khảo sát. Vui lòng kiểm tra cài đặt trình duyệt.</string>
 </resources>

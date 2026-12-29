@@ -30,8 +30,8 @@ android {
         applicationId = "com.eatssu.android"
         minSdk = 28
         targetSdk = 37
-        versionCode = 77
-        versionName = "3.2.20"
+        versionCode = 78
+        versionName = "3.2.21"
 
       testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

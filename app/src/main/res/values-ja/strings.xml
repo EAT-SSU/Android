@@ -437,4 +437,9 @@
     <string name="notification_retention">過去7日間の通知を確認できます</string>
     <string name="notification_hours_ago">%1$d時間前</string>
     <string name="notification_date">%1$d月%2$d日</string>
+    <string name="survey_popup_title">コーヒークーポン、欲しい人？</string>
+    <string name="survey_popup_description">EAT-SSUでは新機能を準備中！\nアンケートに答えてコーヒークーポンをもらおう ☕️</string>
+    <string name="survey_popup_close">閉じる</string>
+    <string name="survey_popup_participate">参加する</string>
+    <string name="survey_open_error">アンケートを開けませんでした。ブラウザの設定を確認してください。</string>
 </resources>

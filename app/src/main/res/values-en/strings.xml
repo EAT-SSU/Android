@@ -433,4 +433,9 @@
     <string name="notification_retention">You can see notifications from the past 7 days.</string>
     <string name="notification_hours_ago">%1$d hr ago</string>
     <string name="notification_date">%1$d/%2$d</string>
+    <string name="survey_popup_title">Want a coffee coupon?</string>
+    <string name="survey_popup_description">EAT-SSU is working on new features!\nTake our survey and get a coffee coupon ☕️</string>
+    <string name="survey_popup_close">Close</string>
+    <string name="survey_popup_participate">Take survey</string>
+    <string name="survey_open_error">Could not open the survey. Please check your browser settings.</string>
 </resources>

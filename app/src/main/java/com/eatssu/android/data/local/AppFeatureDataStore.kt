@@ -5,7 +5,9 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.eatssu.android.domain.model.SurveyCampaign
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -20,6 +22,8 @@ class AppFeatureDataStore @Inject constructor(
     companion object {
         private val ANYONE_BUT_ME_EVENT_POPUP_DISMISSED =
             booleanPreferencesKey("anyone_but_me_event_popup_dismissed")
+        private val JANUARY_2027_SURVEY_LAST_SHOWN_DAY =
+            longPreferencesKey("january_2027_survey_last_shown_day")
     }
 
     val isAnyoneButMeEventPopupDismissed: Flow<Boolean> = context.appFeatureDataStore.data
@@ -31,5 +35,17 @@ class AppFeatureDataStore @Inject constructor(
         context.appFeatureDataStore.edit { preferences ->
             preferences[ANYONE_BUT_ME_EVENT_POPUP_DISMISSED] = dismissed
         }
+    }
+
+    suspend fun markSurveyShownIfNewDay(epochDay: Long): Boolean {
+        var marked = false
+        context.appFeatureDataStore.edit { preferences ->
+            val lastShownDay = preferences[JANUARY_2027_SURVEY_LAST_SHOWN_DAY]
+            if (SurveyCampaign.isNewDisplayDay(epochDay, lastShownDay)) {
+                preferences[JANUARY_2027_SURVEY_LAST_SHOWN_DAY] = epochDay
+                marked = true
+            }
+        }
+        return marked
     }
 }

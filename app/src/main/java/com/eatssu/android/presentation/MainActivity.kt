@@ -14,6 +14,7 @@ import androidx.core.app.ActivityCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import androidx.core.os.bundleOf
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.navigation.fragment.NavHostFragment
 import androidx.navigation.NavController
@@ -25,6 +26,7 @@ import com.eatssu.android.domain.model.PartnershipRestaurant
 import com.eatssu.android.presentation.base.BaseActivity
 import com.eatssu.android.presentation.event.AnyoneButMeEventPopupController
 import com.eatssu.android.presentation.event.AnyoneButMeEventTooltipController
+import com.eatssu.android.presentation.event.SurveyPopupController
 import com.eatssu.android.presentation.favorite.FavoriteDetailFragment
 import com.eatssu.android.presentation.favorite.FavoriteFragment
 import com.eatssu.android.presentation.login.LoginActivity
@@ -75,9 +77,15 @@ class MainActivity : BaseActivity<ActivityMainBinding>(
     @Inject
     lateinit var anyoneButMeEventTooltipController: AnyoneButMeEventTooltipController
 
+    @Inject
+    lateinit var surveyPopupController: SurveyPopupController
+
     private val mainViewModel: MainViewModel by viewModels()
     private val myPageViewModel: MyPageViewModel by viewModels()
     private lateinit var navController: NavController
+    private var surveyBound = false
+    private var surveyReady = false
+    private var surveySuppressedForEntry = false
 
     @SuppressLint("SuspiciousIndentation")
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -85,6 +93,9 @@ class MainActivity : BaseActivity<ActivityMainBinding>(
 
         setupNoToolbar()
         setNavigation()
+        surveySuppressedForEntry = intent.hasRequestedDestination()
+        surveyPopupController.bind(binding.composeSurveyPopup)
+        surveyBound = true
         if (savedInstanceState == null) {
             openNotificationDestination(intent)
             openMenuFavoritesDestination(intent)
@@ -96,6 +107,8 @@ class MainActivity : BaseActivity<ActivityMainBinding>(
 
         if (savedInstanceState == null) {
             checkNotificationPermissionDialog()
+        } else {
+            surveyReady = true
         }
         collectState()
         collectUiEvents()
@@ -104,8 +117,35 @@ class MainActivity : BaseActivity<ActivityMainBinding>(
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        surveySuppressedForEntry = intent.hasRequestedDestination()
+        if (surveySuppressedForEntry) surveyPopupController.dismiss()
         openNotificationDestination(intent)
         openMenuFavoritesDestination(intent)
+    }
+
+    override fun onPostResume() {
+        super.onPostResume()
+        maybeShowSurvey()
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) maybeShowSurvey()
+    }
+
+    private fun Intent.hasRequestedDestination(): Boolean =
+        getBooleanExtra(EXTRA_OPEN_MENU_FAVORITES, false) ||
+                getBooleanExtra(NotificationActivity.EXTRA_OPEN_CAFETERIA, false) ||
+                (hasExtra(NotificationActivity.EXTRA_MEAL_DATE) && hasExtra(NotificationActivity.EXTRA_MEAL_TIME))
+
+    private fun maybeShowSurvey() {
+        if (!surveyBound) return
+        surveyPopupController.showIfEligible(lifecycleScope) {
+            surveyReady && !surveySuppressedForEntry && !ENABLE_ANYONE_BUT_ME &&
+                    !isFinishing && !isDestroyed && hasWindowFocus() &&
+                    lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED) &&
+                    navController.currentDestination?.id == R.id.cafeteria_menu
+        }
     }
 
     private fun openMenuFavoritesDestination(intent: Intent) {
@@ -208,6 +248,10 @@ class MainActivity : BaseActivity<ActivityMainBinding>(
                 else -> null
             }
             menuItemId?.let { binding.bottomNaviBar.menu.findItem(it).isChecked = true }
+            if (surveyBound) {
+                if (destination.id == R.id.cafeteria_menu) maybeShowSurvey()
+                else surveyPopupController.dismiss()
+            }
         }
     }
 
@@ -307,16 +351,24 @@ class MainActivity : BaseActivity<ActivityMainBinding>(
     }
 
     private fun checkNotificationPermissionDialog() {
-        if (isNotificationPermissionGranted()) return
+        if (isNotificationPermissionGranted()) {
+            surveyReady = true
+            return
+        }
 
         lifecycleScope.launch {
-            if (mainViewModel.isNotificationPermissionDialogDismissed()) return@launch
+            if (mainViewModel.isNotificationPermissionDialogDismissed()) {
+                surveyReady = true
+                maybeShowSurvey()
+                return@launch
+            }
 
             showNotificationPrePermissionDialog()
         }
     }
 
     private fun showNotificationPrePermissionDialog() {
+        var openingPermissionRequest = false
         showDialog(
             title = getString(R.string.dialog_notification_pre_permission_title),
             description = getString(R.string.dialog_notification_pre_permission_description),
@@ -331,8 +383,13 @@ class MainActivity : BaseActivity<ActivityMainBinding>(
             }
             onDismiss {
                 mainViewModel.setNotificationPermissionDialogDismissed(true)
+                if (!openingPermissionRequest) {
+                    surveyReady = true
+                    maybeShowSurvey()
+                }
             }
             onConfirm { dialog ->
+                openingPermissionRequest = true
                 mainViewModel.setNotificationPermissionDialogDismissed(true)
                 dialog.dismiss()
                 handleAllowNotification()
@@ -364,11 +421,15 @@ class MainActivity : BaseActivity<ActivityMainBinding>(
                 if (state is UiState.Success) {
                     when (state.data) {
                         is MainState.NicknameNull -> {
+                            surveySuppressedForEntry = true
+                            surveyPopupController.dismiss()
                             intent.putExtra("force", true)
                             startActivity<UserInfoActivity>()
                         }
 
                         is MainState.LoggedOut -> {
+                            surveySuppressedForEntry = true
+                            surveyPopupController.dismiss()
                             startActivity<LoginActivity>()
                             finishAffinity()
                         }
